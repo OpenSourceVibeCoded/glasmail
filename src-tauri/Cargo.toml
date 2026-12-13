@@ -1,7 +1,7 @@
 [package]
 name = "glasmail"
-version = "0.1.0"
-description = "Glasmail – E-Mail-Client für Windows"
+version = "0.1.1"
+description = "Glasmail – E-Mail-Client für Windows, macOS und Linux"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/OpenSourceVibeCoded/glasmail"
 edition = "2021"
@@ -47,11 +47,19 @@ oauth2 = "5"
 
 # Speicherung
 rusqlite = { version = "0.32", features = ["bundled"] }
-keyring = { version = "3", features = ["windows-native"] }
 
+# Sicherer Speicher für Zugangsdaten – pro Plattform das native Backend.
+# Ohne Backend-Feature fiele keyring auf einen nicht dauerhaften Testspeicher zurück.
 [target.'cfg(windows)'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
 windows-version = "0.1"
 winreg = "0.52"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
 
 [profile.release]
 codegen-units = 1

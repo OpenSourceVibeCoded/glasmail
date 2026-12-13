@@ -55,7 +55,7 @@ function isEditable(t: EventTarget | null): boolean {
 }
 
 export default function App() {
-  const [info, setInfo] = useState<AppInfo>({ version: "", backdrop: "none" });
+  const [info, setInfo] = useState<AppInfo>({ version: "", backdrop: "none", platform: "" });
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [folders, setFolders] = useState<Record<number, Folder[]>>({});
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -114,6 +114,7 @@ export default function App() {
     api.appInfo().then((i) => {
       setInfo(i);
       document.documentElement.dataset.backdrop = i.backdrop;
+      document.documentElement.dataset.platform = i.platform;
     });
     // Windows-Akzentfarbe übernehmen (wie im Explorer und in Rustyfiles)
     api
@@ -520,7 +521,7 @@ export default function App() {
 
   return (
     <div className={`app ${sidebarHidden ? "sidebar-hidden" : ""}`}>
-      <TitleBar>
+      <TitleBar customControls={info.platform === "windows"}>
         <button className="tb-btn" onClick={() => setSidebarHidden((h) => !h)} title="Seitenleiste ein-/ausblenden">
           <PanelLeft size={16} />
         </button>

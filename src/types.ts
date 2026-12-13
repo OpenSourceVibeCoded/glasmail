@@ -4,6 +4,7 @@ export type Security = "tls" | "starttls";
 export interface AppInfo {
   version: string;
   backdrop: "acrylic" | "mica" | "none";
+  platform: string;
 }
 
 export interface AccentColors {

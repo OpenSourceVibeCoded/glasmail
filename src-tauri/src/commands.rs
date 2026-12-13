@@ -42,11 +42,13 @@ fn ensure_len(value: &str, max: usize, field: &str) -> AppResult<()> {
 pub struct AppInfo {
     version: &'static str,
     backdrop: &'static str,
+    /// "windows", "macos" oder "linux"
+    platform: &'static str,
 }
 
 #[tauri::command]
 pub fn get_app_info(state: State<'_, AppState>) -> AppInfo {
-    AppInfo { version: env!("CARGO_PKG_VERSION"), backdrop: state.backdrop }
+    AppInfo { version: env!("CARGO_PKG_VERSION"), backdrop: state.backdrop, platform: std::env::consts::OS }
 }
 
 /// Windows-Akzentfarben (wie im Explorer), damit die App zur Systemfarbe passt.

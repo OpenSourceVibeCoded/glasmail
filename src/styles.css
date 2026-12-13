@@ -6,8 +6,8 @@
    - Lesbarkeit hat Vorrang: Die Tönung von Liste und Lesebereich ist kräftig genug für hohen Kontrast. */
 
 :root {
-  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Cantarell", "Ubuntu", sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-icons: "Segoe Fluent Icons", "Segoe MDL2 Assets";
 
   /* Vom System überschrieben (Rust liest die Windows-Akzentpalette) */
@@ -188,6 +188,15 @@ textarea,
   gap: 4px;
   padding-left: 8px;
   background: var(--bg-titlebar);
+}
+
+/* macOS: Platz für die nativen Ampelknöpfe, die über der Titelleiste liegen */
+:root[data-platform="macos"] .titlebar {
+  padding-left: 80px;
+  padding-right: 8px;
+}
+:root[data-platform="linux"] .titlebar {
+  padding-right: 8px;
 }
 
 .tb-btn {
@@ -1121,9 +1130,8 @@ button.attachment-chip:hover:not(:disabled) {
   background: color-mix(in srgb, var(--danger) 16%, transparent);
 }
 .menu-item.checked::after {
-  content: "\E73E";
-  font-family: var(--font-icons);
-  font-size: 11px;
+  content: "✓";
+  font-size: 12px;
   margin-left: auto;
   color: var(--accent-fg);
 }

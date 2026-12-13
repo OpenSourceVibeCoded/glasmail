@@ -1,6 +1,6 @@
 # Glasmail
 
-E-Mail-Client für Windows 10 und 11. Der Mail-, Konten- und Speicherkern ist in Rust geschrieben, die Desktop-Shell ist Tauri 2 und die Oberfläche React + TypeScript. Bedienung und Anordnung orientieren sich an einem modernen Desktop-Mailprogramm: Konten- und Ordnerleiste, Nachrichtenliste und Lesebereich. Die Optik folgt einem zurückhaltenden „Liquid Glass“-Stil.
+E-Mail-Client für Windows 10 und 11, macOS und Linux. Der Mail-, Konten- und Speicherkern ist in Rust geschrieben, die Desktop-Shell ist Tauri 2 und die Oberfläche React + TypeScript. Bedienung und Anordnung orientieren sich an einem modernen Desktop-Mailprogramm: Konten- und Ordnerleiste, Nachrichtenliste und Lesebereich. Die Optik folgt einem zurückhaltenden „Liquid Glass“-Stil.
 
 > **Stand: erste Version (0.1.0).** Ein vollständiger Ablauf mit echtem Postfach (Abruf, Lesen, Senden) wurde bei keinem Anbieter getestet, weil keine Zugangsdaten vorlagen.
 >
@@ -10,6 +10,30 @@ E-Mail-Client für Windows 10 und 11. Der Mail-, Konten- und Speicherkern ist in
 > - Live-Tests gegen die echten Server von Gmail, GMX und iCloud: Verbindung, TLS bzw. STARTTLS mit Zertifikatsprüfung, Begrüßung und korrekte Erkennung einer abgelehnten Anmeldung (ungültige Adresse `@example.com`) für IMAP und SMTP.
 >
 > Siehe [Status](#status).
+
+## Download
+
+Fertige Installer für Windows (`.exe`, `.msi`), macOS (`.dmg`, Universal) und Linux (`.deb`, `.rpm`, `.AppImage`) gibt es unter [Releases](https://github.com/OpenSourceVibeCoded/glasmail/releases).
+
+| Plattform | Zugangsdaten gespeichert in | Fenster |
+|---|---|---|
+| Windows | Windows-Anmeldeinformationsverwaltung | rahmenlos, Acrylic-Hintergrund, Windows-Akzentfarbe |
+| macOS | Schlüsselbund | native Ampelknöpfe über der Titelleiste, deckender Hintergrund |
+| Linux | Secret Service (GNOME Keyring oder KWallet) | Fensterrahmen des Desktops, deckender Hintergrund |
+
+macOS und Linux werden per GitHub Actions gebaut, sind auf diesen Systemen aber noch nicht von Hand getestet. Die macOS-App ist nur ad-hoc signiert und nicht notarisiert; beim ersten Start muss sie unter *Systemeinstellungen › Datenschutz & Sicherheit* freigegeben werden.
+
+### Neues Release erstellen
+
+1. Version in `package.json`, `src-tauri/Cargo.toml` und `src-tauri/tauri.conf.json` erhöhen.
+2. `.github/release-notes.md` anpassen.
+3. Tag pushen: `git tag v0.2.0 && git push origin v0.2.0`
+
+Der Workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) erledigt den Rest:
+
+1. Er legt einen Release-Entwurf an.
+2. Er baut parallel auf Windows, macOS und Ubuntu 22.04 und hängt die Installer an.
+3. Er erzeugt `SHA256SUMS.txt` und veröffentlicht das Release.
 
 ## Starten unter Windows
 
