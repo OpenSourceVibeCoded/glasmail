@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Glasmail</title>
-<meta name="claude:search" content="Projektwebseite für Glasmail, einen quelloffenen E-Mail-Client für Windows, macOS und Linux mit Rust-Kern, Tauri-Oberfläche und Glas-Optik. Zeigt die App als Mockup, Funktionen, Anbieter, Sicherheit, Entwicklungsstand, Tastenkürzel und Download. Landingpage, Produktseite.">
+<meta name="claude:search" content="Projektwebseite für Glasmail, einen quelloffenen E-Mail-Client für Windows, macOS und Linux mit Rust-Kern, Tauri-Oberfläche und Glas-Optik. Zeigt Funktionen, Anbieter, Sicherheit, Entwicklungsstand, Tastenkürzel und Download. Landingpage, Produktseite.">
 <meta name="description" content="Glasmail: quelloffener E-Mail-Client für Windows, macOS und Linux. Rust-Kern, Tauri 2, Glas-Optik.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233f8cff'/%3E%3Cstop offset='1' stop-color='%235b62e6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='url(%23g)'/%3E%3Crect x='14' y='20' width='36' height='24' rx='3' fill='%23f6f8fd'/%3E%3Cpath d='M17 24l15 10 15-10' fill='none' stroke='%23467ae8' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -42,7 +42,7 @@ nav .in{display:flex;align-items:center;gap:20px;height:60px;padding-inline:max(
 @media(max-width:760px){.links a.opt{display:none}}
 
 /* Hero */
-.hero{background:var(--night);color:#eef2ff;position:relative;overflow:hidden;padding-top:clamp(48px,7vw,96px);padding-bottom:0}
+.hero{background:var(--night);color:#eef2ff;position:relative;overflow:hidden;padding-block:clamp(64px,9vw,128px)}
 .hero .in{position:relative;z-index:1}
 .wall{position:absolute;inset:0;z-index:0}
 .hero h1{font-size:clamp(40px,6.4vw,76px);font-weight:700;max-width:16ch}
@@ -59,56 +59,6 @@ nav .in{display:flex;align-items:center;gap:20px;height:60px;padding-inline:max(
 .os{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
 .os span{font-size:14px;padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#cdd6f3}
 
-/* App-Mockup */
-.shot{margin-top:clamp(40px,6vw,72px);position:relative}
-.win{border-radius:14px 14px 0 0;overflow:hidden;border:1px solid rgba(255,255,255,.16);border-bottom:0;background:rgba(22,24,34,.55);backdrop-filter:blur(30px) saturate(1.6);-webkit-backdrop-filter:blur(30px) saturate(1.6);box-shadow:0 -10px 80px rgba(40,90,220,.35),0 30px 80px rgba(0,0,0,.5);color:#ececf1;font:13px/1.4 "Segoe UI Variable Text","Segoe UI",var(--sans)}
-.tb{display:flex;align-items:center;height:38px;padding-left:14px;background:rgba(22,22,27,.45);border-bottom:1px solid rgba(255,255,255,.07);gap:10px}
-.tb .t{font-size:12.5px;color:#a6a6b0}
-.tb .sr{flex:1;max-width:360px;margin:0 auto;height:26px;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.07);display:flex;align-items:center;padding:0 10px;color:#74747e;font-size:12.5px;gap:8px}
-.tb .wc{display:flex;margin-left:auto}
-.tb .wc i{width:46px;height:38px;display:grid;place-items:center;color:#a6a6b0;font-style:normal}
-.cols{display:grid;grid-template-columns:200px minmax(0,320px) minmax(0,1fr);height:clamp(340px,40vw,460px)}
-.sb{background:rgba(24,24,28,.5);border-right:1px solid rgba(255,255,255,.07);padding:12px 8px;overflow:hidden}
-.new{display:flex;align-items:center;justify-content:center;gap:8px;height:32px;border-radius:6px;background:#2f74e8;color:#fff;font-weight:600;margin:0 4px 14px}
-.acct{font-size:12px;color:#a6a6b0;padding:4px 8px 6px;display:flex;align-items:center;gap:8px}
-.acct b{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:10px;color:#fff}
-.fd{display:flex;align-items:center;gap:10px;height:30px;padding:0 10px;border-radius:6px;color:#d9d9e0}
-.fd svg{width:15px;height:15px;color:#7fb2ff;flex:none}
-.fd em{margin-left:auto;font-style:normal;font-size:11.5px;color:#7fb2ff;font-weight:600}
-.fd.on{background:rgba(255,255,255,.085);position:relative}
-.fd.on::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:#4cc2ff}
-.ml{background:rgba(20,20,25,.78);border-right:1px solid rgba(255,255,255,.07);overflow:hidden}
-.mh{padding:12px 14px 8px;display:flex;align-items:baseline;justify-content:space-between}
-.mh b{font:600 17px "Segoe UI Variable Display","Segoe UI",var(--disp)}
-.mh span{font-size:12px;color:#74747e}
-.mi{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 10px;padding:9px 14px;border-top:1px solid rgba(255,255,255,.05);position:relative}
-.mi .av{grid-row:span 3;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;font-weight:600;color:#fff}
-.mi .f{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mi .d{font-size:11.5px;color:#a6a6b0;text-align:right}
-.mi .s,.mi .p{grid-column:2/4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mi .p{color:#8a8a94;font-size:12px}
-.mi.u .s{color:#7fb2ff;font-weight:600}
-.mi.u::before{content:"";position:absolute;left:4px;top:20px;width:6px;height:6px;border-radius:50%;background:#4cc2ff}
-.mi.on{background:rgba(255,255,255,.085)}
-.rp{background:rgba(20,20,25,.12);padding:18px 22px;overflow:hidden}
-.acts{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
-.acts span{height:28px;padding:0 10px;border-radius:6px;background:rgba(255,255,255,.06);display:inline-flex;align-items:center;font-size:12px;color:#d0d0d8}
-.rp h4{font:600 20px/1.2 "Segoe UI Variable Display","Segoe UI",var(--disp);margin:0 0 12px}
-.from{display:flex;gap:10px;align-items:center;margin-bottom:16px}
-.from .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:600;color:#fff;background:#7a5cd6}
-.from small{display:block;color:#8a8a94;font-size:12px}
-.body{color:#cfd0d8;font-size:13.5px;line-height:1.6;max-width:52ch}
-.body p+p{margin-top:10px}
-.att{display:inline-flex;gap:8px;align-items:center;margin-top:16px;padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);font-size:12.5px}
-.att svg{width:16px;height:16px;color:#7fb2ff}
-.sample{position:absolute;right:12px;bottom:10px;font-size:12px;color:rgba(255,255,255,.45)}
-.callout{position:absolute;font-size:13.5px;color:#fff;background:rgba(10,16,38,.86);border:1px solid rgba(140,180,255,.35);padding:6px 10px;border-radius:8px;white-space:nowrap}
-.callout::after{content:"";position:absolute;width:10px;height:10px;border-radius:50%;background:#4cc2ff;box-shadow:0 0 0 4px rgba(76,194,255,.25)}
-.c1{left:14%;top:-18px}.c1::after{left:-16px;top:9px}
-.c2{left:38%;top:-18px}.c2::after{left:-16px;top:9px}
-.c3{right:6%;top:-18px}.c3::after{right:-16px;top:9px}
-@media(max-width:980px){.cols{grid-template-columns:180px minmax(0,1fr)}.rp{display:none}.c3{display:none}}
-@media(max-width:620px){.cols{grid-template-columns:minmax(0,1fr)}.sb{display:none}.tb .sr{display:none}.callout{display:none}}
 
 /* Pfeiler */
 .pillars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:clamp(28px,4vw,56px);margin-top:48px}
@@ -257,33 +207,6 @@ footer .sp{margin-left:auto}
     <p class="meta">Version 0.1.1 · frühe Version · GPL-3.0 · kostenlos</p>
     <div class="os"><span>Windows 10 und 11</span><span>macOS 11+ (Universal)</span><span>Linux: deb, rpm, AppImage</span></div>
 
-    <div class="shot">
-      <span class="callout c1">Konten und Ordner</span>
-      <span class="callout c2">Nachrichtenliste</span>
-      <span class="callout c3">Lesebereich, HTML in der Sandbox</span>
-      <div class="win" role="img" aria-label="Glasmail-Fenster mit Ordnerleiste, Nachrichtenliste und Lesebereich">
-        <div class="tb">
-          <span class="t">Glasmail</span>
-          <span class="sr"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Suchen (Strg+E)</span>
-          <span class="wc"><i>–</i><i>▢</i><i>✕</i></span>
-        </div>
-        <div class="cols">
-          <div class="sb" id="sb"></div>
-          <div class="ml" id="ml"></div>
-          <div class="rp">
-            <div class="acts"><span>Antworten</span><span>Allen antworten</span><span>Weiterleiten</span><span>Archivieren</span><span>Löschen</span></div>
-            <h4>Fotos vom Wochenende am See</h4>
-            <div class="from"><span class="av">LK</span><div>Lena Krüger<small>an mich · Heute, 09:42</small></div></div>
-            <div class="body">
-              <p>Hallo! Anbei die Bilder vom Samstag. Die vom Steg im Abendlicht sind am schönsten geworden.</p>
-              <p>Externe Bilder in dieser Mail werden erst geladen, wenn du auf „Bilder laden“ klickst.</p>
-            </div>
-            <div class="att"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/></svg>see-wochenende.zip · 18,4 MB</div>
-          </div>
-        </div>
-        <span class="sample">Beispielinhalte</span>
-      </div>
-    </div>
   </div>
 </header>
 
@@ -436,25 +359,6 @@ const I = {
   key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>'
 };
 
-// Mockup: Seitenleiste
-const fds=[["inbox","Posteingang",3],["send","Gesendet"],["draft","Entwürfe",1],["arch","Archiv"],["spam","Spam"],["trash","Papierkorb"]];
-$("sb").innerHTML = `<div class="new">+ Neue E-Mail</div>
-<div class="acct"><b style="background:#3f8cff">P</b>privat@gmx.de</div>
-${fds.map((f,i)=>`<div class="fd${i===0?' on':''}">${ic(I[f[0]])}${f[1]}${f[2]?`<em>${f[2]}</em>`:''}</div>`).join('')}
-<div class="acct" style="margin-top:14px"><b style="background:#d6694a">A</b>arbeit@icloud.com</div>
-<div class="fd">${ic(I.inbox)}Posteingang<em>12</em></div>`;
-
-// Mockup: Liste
-const msgs=[
- ["LK","#7a5cd6","Lena Krüger","09:42","Fotos vom Wochenende am See","Hallo! Anbei die Bilder vom Samstag …",1,1],
- ["SW","#2e9e6a","Stadtwerke","08:15","Ihre Abrechnung für November","Ihre Rechnung steht im Kundenportal bereit …",1,0],
- ["TB","#d6694a","Tobias Brandt","Gestern","Re: Termin Donnerstag","Passt mir gut, dann 14 Uhr im Büro …",0,0],
- ["MV","#3f8cff","Mieterverein","Gestern","Einladung zur Versammlung","Liebe Mitglieder, die nächste Versammlung …",1,0],
- ["JH","#b0548f","Jana Hofmann","Mo","Rezept für den Kuchen","Wie versprochen, hier das Rezept …",0,0],
- ["GH","#555c70","GitHub","So","[glasmail] Neues Issue #12","Fenster lässt sich nicht maximieren …",0,0]
-];
-$("ml").innerHTML = `<div class="mh"><b>Posteingang</b><span>300 geladen</span></div>`+
- msgs.map(m=>`<div class="mi${m[6]?' u':''}${m[7]?' on':''}"><span class="av" style="background:${m[1]}">${m[0]}</span><span class="f">${m[2]}</span><span class="d">${m[3]}</span><span class="s">${m[4]}</span><span class="p">${m[5]}</span></div>`).join('');
 
 // Funktionen
 const pil=[
