@@ -71,18 +71,24 @@ export interface MessageSummary {
   folderId: number;
   fromName: string;
   fromAddr: string;
+  toDisplay: string;
   subject: string;
   preview: string;
   date: number;
+  size: number;
   seen: boolean;
   flagged: boolean;
   answered: boolean;
   hasAttachments: boolean;
+  messageId: string | null;
+  inReplyTo: string | null;
+  references: string | null;
 }
 
 export interface MessagePage {
   messages: MessageSummary[];
   localCount: number;
+  matchingCount: number;
 }
 
 export interface AttachmentInfo {

@@ -1,12 +1,46 @@
-import { useEffect, useRef } from "react";
-import { Inbox, LoaderCircle, Paperclip, Reply, SearchX, Star, TriangleAlert } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronDown,
+  ChevronRight,
+  Filter,
+  Inbox,
+  LoaderCircle,
+  Mail,
+  MailOpen,
+  Paperclip,
+  Reply,
+  SearchX,
+  Star,
+  TriangleAlert,
+} from "lucide-react";
 import type { Draft, MessageSummary } from "../types";
-import { dateGroup, listDate } from "../format";
+import { formatSize, listDate } from "../format";
+import { Avatar } from "./Avatar";
+import { Popover } from "./Popover";
+import {
+  ALL_COLUMNS,
+  ColumnId,
+  DEFAULT_COL_WIDTHS,
+  DEFAULT_DESCENDING,
+  FILTER_LABELS,
+  FolderView,
+  LayoutSettings,
+  ListFilter,
+  Row,
+  SORT_LABELS,
+  SortKey,
+  recipientLabel,
+  senderLabel,
+} from "../view";
 
 interface Props {
   title: string;
   subtitle?: string;
-  messages: MessageSummary[];
+  rows: Row[];
+  messageCount: number;
   selectedId: number | null;
   loading: boolean;
   error: string | null;
@@ -14,13 +48,28 @@ interface Props {
   canLoadOlder: boolean;
   loadingOlder: boolean;
   syncing: boolean;
+  layout: LayoutSettings;
+  view: FolderView;
+  /** Im Gesendet-/Entwürfe-Ordner zeigt Outlook die Empfänger statt des Absenders. */
+  showRecipients: boolean;
+  folderName: (folderId: number) => string;
   onSelect: (m: MessageSummary) => void;
+  onOpen: (m: MessageSummary) => void;
+  onToggleGroup: (key: string) => void;
+  onToggleThread: (key: string) => void;
+  onView: (patch: Partial<FolderView>) => void;
+  onColWidth: (id: ColumnId, width: number) => void;
   onLoadOlder: () => void;
   onRetry: () => void;
 }
 
+const SORT_CHOICES: SortKey[] = ["date", "from", "subject", "size", "unread", "flagged", "attachments"];
+const FILTER_CHOICES: ListFilter[] = ["all", "unread", "flagged", "attachments"];
+
 export function MessageList(p: Props) {
   const listRef = useRef<HTMLDivElement>(null);
+  const [sortOpen, setSortOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
 
   useEffect(() => {
     if (p.selectedId == null) return;
@@ -28,16 +77,126 @@ export function MessageList(p: Props) {
     el?.scrollIntoView({ block: "nearest" });
   }, [p.selectedId]);
 
-  let lastGroup = "";
+  const columns = p.layout.listLayout === "columns";
+  const widths = { ...DEFAULT_COL_WIDTHS, ...p.layout.colWidths };
+  const visibleCols = ALL_COLUMNS.filter((c) => p.layout.columns.includes(c.id) && (c.id !== "folder" || p.searchActive));
+  const gridTemplate = visibleCols.map((c) => (c.id === "subject" ? "minmax(120px, 1fr)" : `${widths[c.id]}px`)).join(" ");
+  const sortLabel = p.view.sort === "from" && p.showRecipients ? "An" : SORT_LABELS[p.view.sort];
+
+  const sortBy = (key: SortKey) => {
+    if (key === p.view.sort) p.onView({ descending: !p.view.descending });
+    else p.onView({ sort: key, descending: DEFAULT_DESCENDING[key] });
+  };
+
+  const empty = !p.error && !p.loading && p.messageCount === 0;
+
   return (
-    <section className="list-pane surface" aria-label="Nachrichtenliste">
+    <section className={`list-pane surface layout-${p.layout.listLayout}`} aria-label="Nachrichtenliste">
       <header className="pane-header">
-        <div>
+        <div className="pane-title">
           <h1>{p.title}</h1>
           {p.subtitle && <div className="pane-sub">{p.subtitle}</div>}
         </div>
         {p.syncing && <LoaderCircle size={16} className="spin muted" aria-label="Synchronisierung läuft" />}
+        <div className="pane-tools">
+          <div className="account-menu-anchor">
+            <button
+              className={`pill-btn ${p.view.filter !== "all" ? "active" : ""}`}
+              onClick={() => setFilterOpen(true)}
+              title="Filter"
+            >
+              <Filter size={13} />
+              <span>{FILTER_LABELS[p.view.filter]}</span>
+            </button>
+            <Popover open={filterOpen} onClose={() => setFilterOpen(false)} align="right">
+              <div className="menu-caption">Anzeigen</div>
+              {FILTER_CHOICES.map((f) => (
+                <button
+                  key={f}
+                  className={`menu-item ${p.view.filter === f ? "checked" : ""}`}
+                  onClick={() => {
+                    p.onView({ filter: f });
+                    setFilterOpen(false);
+                  }}
+                >
+                  {FILTER_LABELS[f]}
+                </button>
+              ))}
+              <div className="menu-caption small">Filtert die lokal geladenen Nachrichten dieses Ordners.</div>
+            </Popover>
+          </div>
+          <div className="account-menu-anchor">
+            <button className="pill-btn" onClick={() => setSortOpen(true)} title="Sortieren und gruppieren">
+              <ArrowUpDown size={13} />
+              <span>{sortLabel}</span>
+              {p.view.descending ? <ArrowDown size={12} /> : <ArrowUp size={12} />}
+            </button>
+            <Popover open={sortOpen} onClose={() => setSortOpen(false)} align="right">
+              <div className="menu-caption">Sortieren nach</div>
+              {SORT_CHOICES.map((k) => (
+                <button
+                  key={k}
+                  className={`menu-item ${p.view.sort === k ? "checked" : ""}`}
+                  onClick={() => p.onView({ sort: k, descending: DEFAULT_DESCENDING[k] })}
+                >
+                  {k === "from" && p.showRecipients ? "An" : SORT_LABELS[k]}
+                </button>
+              ))}
+              <div className="menu-caption small">Reihenfolge</div>
+              <button className={`menu-item ${!p.view.descending ? "checked" : ""}`} onClick={() => p.onView({ descending: false })}>
+                Aufsteigend
+              </button>
+              <button className={`menu-item ${p.view.descending ? "checked" : ""}`} onClick={() => p.onView({ descending: true })}>
+                Absteigend
+              </button>
+              <div className="menu-caption small">Darstellung</div>
+              <button className={`menu-item ${p.view.showGroups ? "checked" : ""}`} onClick={() => p.onView({ showGroups: !p.view.showGroups })}>
+                In Gruppen anzeigen
+              </button>
+              <button
+                className={`menu-item ${p.view.conversations ? "checked" : ""}`}
+                onClick={() => p.onView({ conversations: !p.view.conversations })}
+              >
+                Als Unterhaltungen anzeigen
+              </button>
+            </Popover>
+          </div>
+        </div>
       </header>
+
+      {columns && (
+        <div className="col-header" style={{ gridTemplateColumns: gridTemplate }} role="row">
+          {visibleCols.map((c) => {
+            const active = c.sort != null && (p.view.sort === c.sort || (c.id === "from" && p.view.sort === "to"));
+            return (
+              <div key={c.id} className={`col-head col-${c.id} ${active ? "active" : ""}`} role="columnheader">
+                <button
+                  className="col-head-btn"
+                  disabled={!c.sort}
+                  onClick={() => c.sort && sortBy(c.sort)}
+                  title={c.sort ? `Nach ${c.label} sortieren` : c.label}
+                  aria-sort={active ? (p.view.descending ? "descending" : "ascending") : undefined}
+                >
+                  {c.id === "status" ? (
+                    <Mail size={12} />
+                  ) : c.id === "flag" ? (
+                    <Star size={12} />
+                  ) : c.id === "attach" ? (
+                    <Paperclip size={12} />
+                  ) : (
+                    <span>{c.id === "from" ? (p.showRecipients ? "An" : "Von") : c.label}</span>
+                  )}
+                  {active && c.id !== "status" && c.id !== "flag" && c.id !== "attach" &&
+                    (p.view.descending ? <ArrowDown size={11} /> : <ArrowUp size={11} />)}
+                </button>
+                {c.id !== "subject" && widths[c.id] > 40 && (
+                  <ColResizer width={widths[c.id]} onChange={(w) => p.onColWidth(c.id, w)} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <div className="message-scroll" ref={listRef} role="listbox" aria-label={p.title}>
         {p.error && (
@@ -49,7 +208,7 @@ export function MessageList(p: Props) {
             </button>
           </div>
         )}
-        {!p.error && p.loading && p.messages.length === 0 && (
+        {!p.error && p.loading && p.messageCount === 0 && (
           <div className="skeletons" aria-label="Wird geladen">
             {Array.from({ length: 7 }).map((_, i) => (
               <div className="skeleton-row" key={i}>
@@ -60,54 +219,134 @@ export function MessageList(p: Props) {
             ))}
           </div>
         )}
-        {!p.error && !p.loading && p.messages.length === 0 && (
+        {empty && (
           <div className="state-box">
             {p.searchActive ? <SearchX size={26} /> : <Inbox size={26} />}
             <p>
               {p.searchActive
                 ? "Keine Treffer in den bisher geladenen Nachrichten."
-                : p.syncing
-                  ? "Nachrichten werden abgerufen…"
-                  : "Dieser Ordner ist leer."}
+                : p.view.filter !== "all"
+                  ? `Keine Nachrichten für den Filter „${FILTER_LABELS[p.view.filter]}“.`
+                  : p.syncing
+                    ? "Nachrichten werden abgerufen…"
+                    : "Dieser Ordner ist leer."}
             </p>
+            {p.view.filter !== "all" && (
+              <button className="ghost-btn" onClick={() => p.onView({ filter: "all" })}>
+                Filter aufheben
+              </button>
+            )}
           </div>
         )}
 
-        {p.messages.map((m) => {
-          const group = p.searchActive ? "" : dateGroup(m.date);
-          const showGroup = group !== lastGroup;
-          lastGroup = group;
-          const sender = m.fromName || m.fromAddr || "(Unbekannter Absender)";
-          return (
-            <div key={m.id}>
-              {showGroup && group && <div className="group-label">{group}</div>}
-              <button
-                data-id={m.id}
-                role="option"
-                aria-selected={p.selectedId === m.id}
-                className={`message-row ${p.selectedId === m.id ? "selected" : ""} ${m.seen ? "" : "unread"}`}
-                onClick={() => p.onSelect(m)}
-              >
-                <span className="unread-dot" aria-label={m.seen ? undefined : "Ungelesen"} />
-                <div className="row-main">
-                  <div className="row-top">
-                    <span className="row-sender">{sender}</span>
-                    <span className="row-icons">
-                      {m.answered && <Reply size={13} aria-label="Beantwortet" />}
-                      {m.hasAttachments && <Paperclip size={13} aria-label="Mit Anhang" />}
-                      {m.flagged && <Star size={13} className="flag" aria-label="Markiert" />}
-                    </span>
-                    <span className="row-date">{listDate(m.date)}</span>
-                  </div>
-                  <div className="row-subject">{m.subject || "(Kein Betreff)"}</div>
-                  <div className="row-preview">{m.preview || " "}</div>
-                </div>
+        {p.rows.map((r, i) => {
+          if (r.kind === "group") {
+            // Index im Schlüssel: Gruppen gleichen Namens können (z. B. mit Unterhaltungen) mehrfach vorkommen
+            return (
+              <button key={`g:${i}:${r.key}`} className="group-label" onClick={() => p.onToggleGroup(r.key)} aria-expanded={!r.collapsed}>
+                {r.collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+                <span>{r.label}</span>
+                <span className="group-count">
+                  {r.count}
+                  {r.unread > 0 && ` · ${r.unread} ungelesen`}
+                </span>
               </button>
-            </div>
+            );
+          }
+          const m = r.msg;
+          const selected = p.selectedId === m.id;
+          const unread = r.expanded || r.threadSize === 1 ? !m.seen : r.threadUnread > 0;
+          const who = p.showRecipients ? recipientLabel(m) : senderLabel(m);
+          const toggle =
+            r.threadKey && r.depth === 0 ? (
+              <span
+                className="thread-toggle"
+                role="button"
+                aria-label={r.expanded ? "Unterhaltung zuklappen" : "Unterhaltung aufklappen"}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  p.onToggleThread(r.threadKey!);
+                }}
+                onDoubleClick={(e) => e.stopPropagation()}
+              >
+                {r.expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+              </span>
+            ) : null;
+          const common = {
+            "data-id": m.id,
+            role: "option",
+            "aria-selected": selected,
+            onClick: () => p.onSelect(m),
+            onDoubleClick: () => p.onOpen(m),
+          } as const;
+          const cls = `message-row ${selected ? "selected" : ""} ${unread ? "unread" : ""} ${r.depth ? "child" : ""}`;
+
+          if (columns) {
+            return (
+              <button key={m.id} {...common} className={`${cls} grid-row`} style={{ gridTemplateColumns: gridTemplate }}>
+                {visibleCols.map((c) => (
+                  <span key={c.id} className={`cell cell-${c.id}`}>
+                    {c.id === "status" &&
+                      (m.answered ? (
+                        <Reply size={13} aria-label="Beantwortet" />
+                      ) : m.seen ? (
+                        <MailOpen size={13} className="faint" aria-label="Gelesen" />
+                      ) : (
+                        <Mail size={13} className="accent" aria-label="Ungelesen" />
+                      ))}
+                    {c.id === "flag" && m.flagged && <Star size={13} className="flag" aria-label="Markiert" />}
+                    {c.id === "attach" && m.hasAttachments && <Paperclip size={13} aria-label="Mit Anhang" />}
+                    {c.id === "from" && <span className="ellipsis">{who}</span>}
+                    {c.id === "subject" && (
+                      <>
+                        {toggle}
+                        <span className="ellipsis">{m.subject || "(Kein Betreff)"}</span>
+                        {r.threadKey && r.depth === 0 && <span className="thread-count">{r.threadSize}</span>}
+                        {p.layout.previewLines > 0 && m.preview && <span className="cell-preview ellipsis">{m.preview}</span>}
+                      </>
+                    )}
+                    {c.id === "date" && listDate(m.date)}
+                    {c.id === "size" && formatSize(m.size)}
+                    {c.id === "folder" && <span className="ellipsis">{p.folderName(m.folderId)}</span>}
+                  </span>
+                ))}
+              </button>
+            );
+          }
+
+          return (
+            <button key={m.id} {...common} className={cls}>
+              <span className="unread-dot" aria-label={unread ? "Ungelesen" : undefined}>
+                {toggle}
+              </span>
+              {p.layout.showAvatars && r.depth === 0 && (
+                <span className="row-avatar">
+                  <Avatar
+                    name={p.showRecipients ? m.toDisplay : m.fromName}
+                    address={p.showRecipients ? m.toDisplay : m.fromAddr}
+                    size={p.layout.density === "compact" ? 26 : 32}
+                  />
+                </span>
+              )}
+              <div className="row-main">
+                <div className="row-top">
+                  <span className="row-sender">{who}</span>
+                  {r.threadKey && r.depth === 0 && <span className="thread-count">{r.threadSize}</span>}
+                  <span className="row-icons">
+                    {m.answered && <Reply size={13} aria-label="Beantwortet" />}
+                    {m.hasAttachments && <Paperclip size={13} aria-label="Mit Anhang" />}
+                    {m.flagged && <Star size={13} className="flag" aria-label="Markiert" />}
+                  </span>
+                  <span className="row-date">{listDate(m.date)}</span>
+                </div>
+                <div className="row-subject">{m.subject || "(Kein Betreff)"}</div>
+                {p.layout.previewLines > 0 && <div className="row-preview">{m.preview || " "}</div>}
+              </div>
+            </button>
           );
         })}
 
-        {!p.searchActive && p.canLoadOlder && p.messages.length > 0 && (
+        {!p.searchActive && p.canLoadOlder && p.messageCount > 0 && (
           <div className="load-older">
             <button className="ghost-btn" onClick={p.onLoadOlder} disabled={p.loadingOlder}>
               {p.loadingOlder ? <LoaderCircle size={14} className="spin" /> : null}
@@ -120,6 +359,22 @@ export function MessageList(p: Props) {
   );
 }
 
+function ColResizer({ width, onChange }: { width: number; onChange: (w: number) => void }) {
+  const start = (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const x0 = e.clientX;
+    const move = (ev: PointerEvent) => onChange(Math.min(600, Math.max(50, width + ev.clientX - x0)));
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  return <span className="col-resizer" onPointerDown={start} role="separator" aria-orientation="vertical" />;
+}
+
 export function DraftList({
   drafts,
   onOpen,
@@ -130,7 +385,7 @@ export function DraftList({
   return (
     <section className="list-pane surface" aria-label="Lokale Entwürfe">
       <header className="pane-header">
-        <div>
+        <div className="pane-title">
           <h1>Lokale Entwürfe</h1>
           <div className="pane-sub">Nur auf diesem PC gespeichert, nicht im Entwürfe-Ordner des Servers</div>
         </div>
@@ -151,7 +406,7 @@ export function DraftList({
                 <span className="row-date">{d.updatedAt ? listDate(d.updatedAt) : ""}</span>
               </div>
               <div className="row-subject">{d.subject || "(Kein Betreff)"}</div>
-              <div className="row-preview">{d.body.trim().slice(0, 140) || " "}</div>
+              <div className="row-preview">{d.body.trim().slice(0, 140) || " "}</div>
             </div>
           </button>
         ))}
