@@ -177,4 +177,4 @@ Netzwerkzugriffe laufen asynchron auf der tokio-Laufzeit von Tauri. SQLite-Zugri
 
 ## Lizenz
 
-Glasmail steht unter der [GNU General Public License v3.0 oder neuer](LICENSE). Abgeleitete Werke müssen ebenfalls unter der GPL veröffentlicht werden.
+Glasmail steht unter der [GNU General Public License v3.0 oder neuer](LICENSE). Abgeleitete Werke müssen ebenfalls unter der GPL veröffentlicht werden. Weitere Aenderungen folgen.
