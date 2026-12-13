@@ -1,0 +1,60 @@
+[package]
+name = "glasmail"
+version = "0.1.0"
+description = "Glasmail – E-Mail-Client für Windows"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/OpenSourceVibeCoded/glasmail"
+edition = "2021"
+rust-version = "1.80"
+
+[lib]
+name = "glasmail_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# Desktop-Shell
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-log = "2"
+log = "0.4"
+
+# Allgemein
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util"] }
+futures = "0.3"
+chrono = "0.4"
+base64 = "0.22"
+url = "2"
+mime_guess = "2"
+rand = "0.8"
+
+# Mail-Protokolle: TLS über native-tls (SChannel unter Windows, Zertifikatsprüfung über den Windows-Zertifikatspeicher)
+async-imap = { version = "0.10", default-features = false, features = ["runtime-tokio"] }
+tokio-native-tls = "0.3"
+native-tls = "0.2"
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-native-tls", "hostname"] }
+mail-parser = "0.11"
+ammonia = "4"
+
+# OAuth 2.0 (Gmail)
+oauth2 = "5"
+
+# Speicherung
+rusqlite = { version = "0.32", features = ["bundled"] }
+keyring = { version = "3", features = ["windows-native"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-version = "0.1"
+winreg = "0.52"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

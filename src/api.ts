@@ -1,0 +1,78 @@
+// Typisierte Wrapper um die Rust-Kommandos. Die Oberfläche greift nie selbst auf das Netzwerk zu.
+import { invoke } from "@tauri-apps/api/core";
+import type {
+  AccentColors,
+  Account,
+  AccountInput,
+  AppErrorPayload,
+  AppInfo,
+  AttachmentRef,
+  Draft,
+  Folder,
+  GoogleOAuthStatus,
+  MessageDetail,
+  MessagePage,
+  MessageSummary,
+  ProviderPreset,
+  RenderedHtml,
+  SendResult,
+} from "./types";
+
+export function errorMessage(e: unknown): string {
+  if (e && typeof e === "object" && "message" in e) {
+    return String((e as AppErrorPayload).message);
+  }
+  if (typeof e === "string") return e;
+  return "Unbekannter Fehler.";
+}
+
+export function errorKind(e: unknown): string | null {
+  if (e && typeof e === "object" && "kind" in e) return String((e as AppErrorPayload).kind);
+  return null;
+}
+
+export const api = {
+  appInfo: () => invoke<AppInfo>("get_app_info"),
+  accentColors: () => invoke<AccentColors>("get_accent_colors"),
+  setWindowTheme: (theme: "light" | "dark" | "system") => invoke<void>("set_window_theme", { theme }),
+  openExternalLink: (url: string) => invoke<void>("open_external_link", { url }),
+
+  listProviders: () => invoke<ProviderPreset[]>("list_providers"),
+  detectProvider: (email: string) => invoke<string | null>("detect_provider", { email }),
+  googleOAuthStatus: () => invoke<GoogleOAuthStatus>("google_oauth_status"),
+  configureGoogleOAuth: (clientId: string, clientSecret: string | null) =>
+    invoke<GoogleOAuthStatus>("configure_google_oauth", { clientId, clientSecret }),
+  googleSignIn: (email: string) => invoke<string>("google_sign_in", { email }),
+  addAccount: (input: AccountInput) => invoke<Account>("add_account", { input }),
+  listAccounts: () => invoke<Account[]>("list_accounts"),
+  removeAccount: (accountId: number) => invoke<void>("remove_account", { accountId }),
+
+  listFolders: (accountId: number) => invoke<Folder[]>("list_folders", { accountId }),
+  syncAccount: (accountId: number) => invoke<void>("sync_account", { accountId }),
+  syncFolder: (folderId: number, older = false) => invoke<void>("sync_folder", { folderId, older }),
+
+  listMessages: (folderId: number, offset: number, limit: number) =>
+    invoke<MessagePage>("list_messages", { folderId, offset, limit }),
+  searchMessages: (query: string, accountId: number | null, folderId: number | null) =>
+    invoke<MessageSummary[]>("search_messages", { query, accountId, folderId }),
+  getMessage: (messageId: number) => invoke<MessageDetail>("get_message", { messageId }),
+  renderHtml: (messageId: number, allowRemote: boolean) =>
+    invoke<RenderedHtml>("render_message_html", { messageId, allowRemote }),
+  setSeen: (messageIds: number[], seen: boolean) => invoke<void>("set_seen", { messageIds, seen }),
+  moveMessages: (messageIds: number[], targetFolderId: number) =>
+    invoke<void>("move_messages", { messageIds, targetFolderId }),
+  deleteMessages: (messageIds: number[], permanent: boolean) =>
+    invoke<void>("delete_messages", { messageIds, permanent }),
+  saveAttachment: (messageId: number, index: number) =>
+    invoke<string | null>("save_attachment", { messageId, index }),
+
+  pickAttachments: () => invoke<AttachmentRef[]>("pick_attachments"),
+  describeAttachments: (references: string[]) => invoke<AttachmentRef[]>("describe_attachments", { references }),
+  prepareCompose: (messageId: number, mode: "reply" | "reply_all" | "forward") =>
+    invoke<Draft>("prepare_compose", { messageId, mode }),
+  saveDraft: (draft: Draft) => invoke<number>("save_draft", { draft }),
+  listDrafts: () => invoke<Draft[]>("list_drafts"),
+  getDraft: (draftId: number) => invoke<Draft>("get_draft", { draftId }),
+  deleteDraft: (draftId: number) => invoke<void>("delete_draft", { draftId }),
+  sendMessage: (draft: Draft) => invoke<SendResult>("send_message", { draft }),
+};
