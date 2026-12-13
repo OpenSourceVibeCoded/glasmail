@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Glasmail</title>
-<meta name="claude:search" content="Projektwebseite für Glasmail, einen quelloffenen E-Mail-Client für Windows, macOS und Linux mit Rust-Kern, Tauri-Oberfläche und Glas-Optik. Zeigt Funktionen, Anbieter, Sicherheit, Entwicklungsstand, Tastenkürzel und Download. Landingpage, Produktseite.">
+<meta name="claude:search" content="Projektwebseite für Glasmail, einen quelloffenen E-Mail-Client für Windows, macOS und Linux mit Rust-Kern, Tauri-Oberfläche und Glas-Optik. Zeigt die aktuelle Version mit ihren Neuerungen aus den Releases, Funktionen, Anbieter, Sicherheit, Entwicklungsstand, Tastenkürzel und Download. Landingpage, Produktseite.">
 <meta name="description" content="Glasmail: quelloffener E-Mail-Client für Windows, macOS und Linux. Rust-Kern, Tauri 2, Glas-Optik.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233f8cff'/%3E%3Cstop offset='1' stop-color='%235b62e6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='url(%23g)'/%3E%3Crect x='14' y='20' width='36' height='24' rx='3' fill='%23f6f8fd'/%3E%3Cpath d='M17 24l15 10 15-10' fill='none' stroke='%23467ae8' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:"Inter";src:url(fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Inter Tight";src:url(fonts/inter-tight.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrains-mono.woff2) format("woff2");font-weight:100 800;font-display:swap}
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#0d1120);--bg2:light-dark(#f2f5fb,#121729);--ink:light-dark(#121624,#e9ecf5);--ink2:light-dark(#4d5468,#a3abc2);
 --line:light-dark(#dfe4ee,#242b44);--blue:#3f8cff;--indigo:#5b62e6;--acc:light-dark(#1f6fe5,#6aa8ff);--ok:light-dark(#18804a,#4cd38a);--no:light-dark(#a8571a,#f0b049);
@@ -117,6 +118,23 @@ td:first-child{font-weight:600}
 .note svg{width:24px;height:24px;color:var(--no)}
 .note p+p{margin-top:8px}
 
+/* Versionshinweise */
+#notes{margin-top:32px}
+.rn-cur{padding:clamp(20px,3vw,32px);border-radius:16px;background:var(--bg);border:1px solid var(--line);margin-bottom:12px}
+.rn-cur h3{font-size:clamp(22px,2.4vw,28px)}
+.rn-d{color:var(--ink2);font-size:14.5px;margin-top:6px}
+.md{max-width:75ch}
+.md ul{margin:12px 0 0;padding-left:22px}
+.md ul ul{margin-top:6px}
+.md li{margin:7px 0}
+.md li::marker{color:var(--acc)}
+.md p{margin-top:12px}
+.md code{font-size:13.5px;background:var(--bg2);padding:1px 6px;border-radius:5px}
+#notes details{border-top:1px solid var(--line);padding:4px 0 12px}
+#notes summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px}
+#notes summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:4px}
+.note .md ul{margin-top:6px}
+
 /* Tasten */
 .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:0 32px;margin-top:36px}
 .keys div{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
@@ -169,6 +187,7 @@ footer .sp{margin-left:auto}
       <a href="#funktionen">Funktionen</a>
       <a class="opt" href="#anbieter">Anbieter</a>
       <a href="#sicherheit">Sicherheit</a>
+      <a class="opt" href="#neu">Neu</a>
       <a class="opt" href="#stand">Stand</a>
       <a class="opt" href="#bauen">Selbst bauen</a>
       <a href="#download">Download</a>
@@ -195,7 +214,7 @@ footer .sp{margin-left:auto}
     <h1>E-Mail mit klarem Glas und einem Kern aus Rust.</h1>
     <p class="lead">Glasmail ist ein quelloffener E-Mail-Client für Windows, macOS und Linux. Konten, Ordner, Nachrichtenliste und Lesebereich sind so angeordnet wie in einem gewohnten Desktop-Mailprogramm. Unter Windows scheint der Desktop durch das Fenster.</p>
     <div class="cta">
-      <a class="btn pri" href="https://github.com/OpenSourceVibeCoded/glasmail/releases/latest">
+      <a class="btn pri" href="https://github.com/OpenSourceVibeCoded/glasmail/releases">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
         Glasmail herunterladen
       </a>
@@ -204,7 +223,7 @@ footer .sp{margin-left:auto}
         Quellcode auf GitHub
       </a>
     </div>
-    <p class="meta">Version 0.1.1 · frühe Version · GPL-3.0 · kostenlos</p>
+    <p class="meta"><span id="ver">Version 0.1.1</span> · frühe Version · GPL-3.0 · kostenlos</p>
     <div class="os"><span>Windows 10 und 11</span><span>macOS 11+ (Universal)</span><span>Linux: deb, rpm, AppImage</span></div>
 
   </div>
@@ -259,15 +278,15 @@ footer .sp{margin-left:auto}
 
 <section class="band" id="stand">
   <div class="in">
-    <h2>Was Version 0.1.1 kann und was noch fehlt</h2>
-    <p class="lead">Glasmail ist ein frühes Projekt. Die Liste unten entspricht dem Stand im Repository.</p>
+    <h2>Was Glasmail kann und was noch fehlt</h2>
+    <p class="lead">Glasmail ist ein frühes Projekt. Die Liste beschreibt den Stand von Version 0.1.1.</p>
     <div class="st-wrap">
       <div class="st"><div class="st-head okc"><strong id="nOk"></strong><span>Bereiche implementiert</span></div><ul id="ok"></ul></div>
       <div class="st"><div class="st-head noc"><strong id="nNo"></strong><span>noch nicht implementiert</span></div><ul id="no"></ul></div>
     </div>
     <div class="note">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18v.01"/></svg>
-      <div>
+      <div id="test">
         <p><b>Teststand:</b> Unter Windows wurde der E-Mail-Abruf mit einem Gmail-Konto erprobt. Bei GMX und iCloud reichen die Tests bisher nur bis zur Anmeldung: Verbindung, TLS bzw. STARTTLS und das Ablehnen ungültiger Zugangsdaten. Die Versionen für macOS und Linux baut GitHub Actions; von Hand getestet wurden sie auf diesen Systemen noch nicht.</p>
         <p>Probleme bitte als <a href="https://github.com/OpenSourceVibeCoded/glasmail/issues">Issue auf GitHub</a> melden.</p>
       </div>
@@ -275,7 +294,15 @@ footer .sp{margin-left:auto}
   </div>
 </section>
 
-<section class="band alt" id="tasten">
+<section class="band alt" id="neu">
+  <div class="in">
+    <h2>Neu in Glasmail</h2>
+    <p class="lead">Die Neuerungen kommen direkt aus den Versionshinweisen der Releases. Alle Details und älteren Downloads stehen auf der <a href="https://github.com/OpenSourceVibeCoded/glasmail/releases">Release-Seite auf GitHub</a>.</p>
+    <div id="notes"><p class="rn-d" id="nfb">Die Versionshinweise werden von GitHub geladen.</p></div>
+  </div>
+</section>
+
+<section class="band" id="tasten">
   <div class="in">
     <h2>Mit der Tastatur bedienbar</h2>
     <p class="lead">Die wichtigsten Aktionen haben Tastenkürzel. Sie entsprechen denen, die man von Desktop-Mailprogrammen unter Windows kennt.</p>
@@ -283,7 +310,7 @@ footer .sp{margin-left:auto}
   </div>
 </section>
 
-<section class="band" id="bauen">
+<section class="band alt" id="bauen">
   <div class="in split" style="align-items:start">
     <div>
       <h2>Selbst bauen</h2>
@@ -323,6 +350,7 @@ cargo clippy --all-targets -- -D warnings</pre>
   <div class="in">
     <h2>Glasmail herunterladen</h2>
     <p class="lead">Alle Installer werden von GitHub Actions gebaut und an das Release gehängt, zusammen mit <code>SHA256SUMS.txt</code> zum Prüfen.</p>
+    <p class="meta" id="rel"></p>
     <div class="files" id="files"></div>
     <div class="first">
       <div><b>Windows</b>Der Installer ist nicht signiert. SmartScreen warnt beim ersten Start: „Weitere Informationen“, dann „Trotzdem ausführen“.</div>
@@ -426,9 +454,107 @@ const req=[["Rust (stable, MSVC)","winget install Rustlang.Rustup"],["VS 2022 Bu
 $("req").innerHTML = req.map(r=>`<div><b>${r[0]}</b><span>${r[1]}</span></div>`).join('');
 
 // Downloads
-const R="https://github.com/OpenSourceVibeCoded/glasmail/releases/latest";
+const R="https://github.com/OpenSourceVibeCoded/glasmail/releases";
 const files=[["Windows 10/11","Glasmail_*_x64-setup.exe","Empfohlen, ohne Administratorrechte"],["Windows (MSI)","Glasmail_*_x64_en-US.msi","Für Verteilung im Unternehmen"],["macOS 11+","Glasmail_*_universal.dmg","Apple Silicon und Intel"],["Debian, Ubuntu, Mint","Glasmail_*_amd64.deb","sudo apt install ./Glasmail_*_amd64.deb"],["Fedora, openSUSE","Glasmail-*.x86_64.rpm","sudo dnf install ./Glasmail-*.x86_64.rpm"],["Andere Distributionen","Glasmail_*_amd64.AppImage","Ausführbar machen und starten"]];
-$("files").innerHTML = files.map(f=>`<a href="${R}"><b>${f[0]}</b><code>${f[1]}</code><span>${f[2]}</span></a>`).join('');
+$("files").innerHTML = files.map((f,i)=>`<a href="${R}"><b>${f[0]}</b><code id="fn${i}">${f[1]}</code><span>${f[2]}</span></a>`).join('');
+
+// Releases von der GitHub-API (ein Aufruf): Version, Datum, Dateinamen,
+// Neuerungen und Teststand. Release-Texte werden als Text in DOM-Knoten
+// gesetzt, nie als HTML. Schlägt der Abruf fehl, bleiben die festen Angaben.
+const fmtDate = s => new Date(s).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'});
+const fmtSize = b => (b/1048576).toLocaleString('de-DE',{maximumFractionDigits:1})+' MB';
+const toRe = g => new RegExp('^'+g.replace(/[.+^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*')+'$');
+const el = (t, cls, txt) => { const n=document.createElement(t); if(cls) n.className=cls; if(txt!=null) n.textContent=txt; return n; };
+
+// Inline-Markdown: **fett**, *kursiv*, `code`, [Link](https://…)
+const inl = (t, host) => {
+  t.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*|\[[^\]]+\]\([^)\s]+\))/).forEach((p,i) => {
+    if (!p) return;
+    if (i%2===0) { host.append(p); return; }
+    let n;
+    if (p.startsWith('**')) { n=el('strong'); inl(p.slice(2,-2),n); }
+    else if (p[0]==='`') n=el('code',null,p.slice(1,-1));
+    else if (p[0]==='*') { n=el('em'); inl(p.slice(1,-1),n); }
+    else {
+      const m=p.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
+      if (/^https?:\/\//i.test(m[2])) { n=el('a',null,m[1]); n.href=m[2]; } else n=document.createTextNode(m[1]);
+    }
+    host.append(n);
+  });
+};
+// Block-Markdown: Absätze und (verschachtelte) Listen; Tabellen und Codeblöcke werden ausgelassen
+const md = src => {
+  const root=el('div','md'); let stack=[], fence=false;
+  for (const line of src.split(/\r?\n/)) {
+    if (/^\s*```/.test(line)) { fence=!fence; continue; }
+    if (fence || /^\s*\|/.test(line)) continue;
+    const m=line.match(/^(\s*)[-*+]\s+(.*)$/);
+    if (m) {
+      const lvl=Math.floor(m[1].length/2);
+      while (stack.length>lvl+1) stack.pop();
+      while (stack.length<lvl+1) {
+        const ul=el('ul'), top=stack[stack.length-1];
+        (top ? (top.lastElementChild||top) : root).append(ul); stack.push(ul);
+      }
+      const li=el('li'); inl(m[2],li); stack[stack.length-1].append(li);
+    } else if (line.trim()) { stack=[]; const p=el('p'); inl(line.trim(),p); root.append(p); }
+    else stack=[];
+  }
+  return root;
+};
+// Abschnitt "## Überschrift" aus dem Release-Text
+const sect = (body, re) => {
+  for (const c of String(body||'').split(/^##\s+/m).slice(1)) {
+    const nl=c.indexOf('\n'), h=(nl<0?c:c.slice(0,nl)).trim();
+    if (re.test(h)) return nl<0 ? '' : c.slice(nl+1).trim();
+  }
+  return '';
+};
+const NEW=/^(neu|was ist neu|neuerungen|änderungen|funktionen)/i;
+
+fetch('https://api.github.com/repos/OpenSourceVibeCoded/glasmail/releases?per_page=20',{headers:{Accept:'application/vnd.github+json'}})
+  .then(r => r.ok ? r.json() : Promise.reject(r.status))
+  .then(all => {
+    const list=(Array.isArray(all)?all:[]).filter(r => r && !r.draft && !r.prerelease && r.tag_name);
+    if (!list.length) throw 0;
+    const ver = r => String(r.tag_name).replace(/^v/,'');
+    const day = r => r.published_at ? fmtDate(r.published_at) : '';
+    const latest=list[0], v=ver(latest);
+
+    $("ver").textContent = 'Version '+v;
+    $("rel").textContent = 'Aktuell: Version '+v+(day(latest)?' vom '+day(latest):'');
+    const assets = Array.isArray(latest.assets) ? latest.assets : [];
+    files.forEach((f,i) => {
+      const a = assets.find(x => toRe(f[1]).test(x.name));
+      if (a) $("fn"+i).textContent = a.name+' · '+fmtSize(a.size);
+    });
+
+    const box=$("notes"); box.replaceChildren(); let first=true;
+    list.forEach(r => {
+      const s=sect(r.body,NEW); if (!s) return;
+      if (first) {
+        const w=el('div','rn-cur');
+        w.append(el('h3',null,'Version '+ver(r)), el('p','rn-d',day(r)?'Veröffentlicht am '+day(r):''), md(s));
+        box.append(w); first=false;
+      } else {
+        const d=el('details');
+        d.append(el('summary',null,'Version '+ver(r)+(day(r)?' · '+day(r):'')), md(s));
+        box.append(d);
+      }
+    });
+    if (first) box.append(el('p','rn-d','Für dieses Release gibt es keinen Abschnitt mit Neuerungen. Die Versionshinweise stehen auf GitHub.'));
+
+    const t=sect(latest.body,/^teststand/i) || sect(latest.body,/^bekannte einschränkungen/i);
+    if (t) {
+      const tb=$("test"), p=el('p');
+      p.append(el('b',null,'Teststand von Version '+v+':'));
+      tb.replaceChildren(p, md(t));
+      const hint=el('p'); hint.append('Probleme bitte als ');
+      const a=el('a',null,'Issue auf GitHub'); a.href='https://github.com/OpenSourceVibeCoded/glasmail/issues';
+      hint.append(a,' melden.'); tb.append(hint);
+    }
+  })
+  .catch(() => { const f=$("nfb"); if (f) f.textContent='Die Versionshinweise ließen sich gerade nicht laden. Sie stehen auf der Release-Seite auf GitHub.'; });
 
 // Kopieren
 const copy = (btn, pre) => btn.addEventListener('click', async () => {
