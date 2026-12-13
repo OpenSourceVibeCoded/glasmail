@@ -7,10 +7,11 @@
 <meta name="claude:search" content="Projektwebseite für Glasmail, einen quelloffenen E-Mail-Client für Windows, macOS und Linux mit Rust-Kern, Tauri-Oberfläche und Glas-Optik. Zeigt Funktionen, Anbieter, Sicherheit, Entwicklungsstand, Tastenkürzel und Download. Landingpage, Produktseite.">
 <meta name="description" content="Glasmail: quelloffener E-Mail-Client für Windows, macOS und Linux. Rust-Kern, Tauri 2, Glas-Optik.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233f8cff'/%3E%3Cstop offset='1' stop-color='%235b62e6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='url(%23g)'/%3E%3Crect x='14' y='20' width='36' height='24' rx='3' fill='%23f6f8fd'/%3E%3Cpath d='M17 24l15 10 15-10' fill='none' stroke='%23467ae8' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:"Inter";src:url(fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Inter Tight";src:url(fonts/inter-tight.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrains-mono.woff2) format("woff2");font-weight:100 800;font-display:swap}
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#0d1120);--bg2:light-dark(#f2f5fb,#121729);--ink:light-dark(#121624,#e9ecf5);--ink2:light-dark(#4d5468,#a3abc2);
 --line:light-dark(#dfe4ee,#242b44);--blue:#3f8cff;--indigo:#5b62e6;--acc:light-dark(#1f6fe5,#6aa8ff);--ok:light-dark(#18804a,#4cd38a);--no:light-dark(#a8571a,#f0b049);
@@ -195,7 +196,7 @@ footer .sp{margin-left:auto}
     <h1>E-Mail mit klarem Glas und einem Kern aus Rust.</h1>
     <p class="lead">Glasmail ist ein quelloffener E-Mail-Client für Windows, macOS und Linux. Konten, Ordner, Nachrichtenliste und Lesebereich sind so angeordnet wie in einem gewohnten Desktop-Mailprogramm. Unter Windows scheint der Desktop durch das Fenster.</p>
     <div class="cta">
-      <a class="btn pri" href="https://github.com/OpenSourceVibeCoded/glasmail/releases/latest">
+      <a class="btn pri" href="https://github.com/OpenSourceVibeCoded/glasmail/releases">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
         Glasmail herunterladen
       </a>
@@ -426,7 +427,7 @@ const req=[["Rust (stable, MSVC)","winget install Rustlang.Rustup"],["VS 2022 Bu
 $("req").innerHTML = req.map(r=>`<div><b>${r[0]}</b><span>${r[1]}</span></div>`).join('');
 
 // Downloads
-const R="https://github.com/OpenSourceVibeCoded/glasmail/releases/latest";
+const R="https://github.com/OpenSourceVibeCoded/glasmail/releases";
 const files=[["Windows 10/11","Glasmail_*_x64-setup.exe","Empfohlen, ohne Administratorrechte"],["Windows (MSI)","Glasmail_*_x64_en-US.msi","Für Verteilung im Unternehmen"],["macOS 11+","Glasmail_*_universal.dmg","Apple Silicon und Intel"],["Debian, Ubuntu, Mint","Glasmail_*_amd64.deb","sudo apt install ./Glasmail_*_amd64.deb"],["Fedora, openSUSE","Glasmail-*.x86_64.rpm","sudo dnf install ./Glasmail-*.x86_64.rpm"],["Andere Distributionen","Glasmail_*_amd64.AppImage","Ausführbar machen und starten"]];
 $("files").innerHTML = files.map(f=>`<a href="${R}"><b>${f[0]}</b><code>${f[1]}</code><span>${f[2]}</span></a>`).join('');
 
