@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Glasmail</title>
-<meta name="claude:search" content="Projektwebseite für Glasmail, einen quelloffenen E-Mail-Client für Windows, macOS und Linux mit Rust-Kern, Tauri-Oberfläche und Glas-Optik. Zeigt Funktionen, Anbieter, Sicherheit, Entwicklungsstand, Tastenkürzel und Download. Landingpage, Produktseite.">
+<meta name="claude:search" content="Projektwebseite für Glasmail, einen quelloffenen E-Mail-Client für Windows, macOS und Linux mit Rust-Kern, Tauri-Oberfläche und Glas-Optik. Zeigt die aktuelle Version, Funktionen, Anbieter, Sicherheit, Entwicklungsstand, Tastenkürzel und Download. Landingpage, Produktseite.">
 <meta name="description" content="Glasmail: quelloffener E-Mail-Client für Windows, macOS und Linux. Rust-Kern, Tauri 2, Glas-Optik.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233f8cff'/%3E%3Cstop offset='1' stop-color='%235b62e6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='url(%23g)'/%3E%3Crect x='14' y='20' width='36' height='24' rx='3' fill='%23f6f8fd'/%3E%3Cpath d='M17 24l15 10 15-10' fill='none' stroke='%23467ae8' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
@@ -205,7 +205,7 @@ footer .sp{margin-left:auto}
         Quellcode auf GitHub
       </a>
     </div>
-    <p class="meta">Version 0.1.1 · frühe Version · GPL-3.0 · kostenlos</p>
+    <p class="meta"><span id="ver">Version 0.1.1</span> · frühe Version · GPL-3.0 · kostenlos</p>
     <div class="os"><span>Windows 10 und 11</span><span>macOS 11+ (Universal)</span><span>Linux: deb, rpm, AppImage</span></div>
 
   </div>
@@ -260,8 +260,8 @@ footer .sp{margin-left:auto}
 
 <section class="band" id="stand">
   <div class="in">
-    <h2>Was Version 0.1.1 kann und was noch fehlt</h2>
-    <p class="lead">Glasmail ist ein frühes Projekt. Die Liste unten entspricht dem Stand im Repository.</p>
+    <h2>Was Glasmail kann und was noch fehlt</h2>
+    <p class="lead">Glasmail ist ein frühes Projekt. Die Liste beschreibt den Stand von Version 0.1.1.</p>
     <div class="st-wrap">
       <div class="st"><div class="st-head okc"><strong id="nOk"></strong><span>Bereiche implementiert</span></div><ul id="ok"></ul></div>
       <div class="st"><div class="st-head noc"><strong id="nNo"></strong><span>noch nicht implementiert</span></div><ul id="no"></ul></div>
@@ -324,6 +324,7 @@ cargo clippy --all-targets -- -D warnings</pre>
   <div class="in">
     <h2>Glasmail herunterladen</h2>
     <p class="lead">Alle Installer werden von GitHub Actions gebaut und an das Release gehängt, zusammen mit <code>SHA256SUMS.txt</code> zum Prüfen.</p>
+    <p class="meta" id="rel"></p>
     <div class="files" id="files"></div>
     <div class="first">
       <div><b>Windows</b>Der Installer ist nicht signiert. SmartScreen warnt beim ersten Start: „Weitere Informationen“, dann „Trotzdem ausführen“.</div>
@@ -429,7 +430,28 @@ $("req").innerHTML = req.map(r=>`<div><b>${r[0]}</b><span>${r[1]}</span></div>`)
 // Downloads
 const R="https://github.com/OpenSourceVibeCoded/glasmail/releases";
 const files=[["Windows 10/11","Glasmail_*_x64-setup.exe","Empfohlen, ohne Administratorrechte"],["Windows (MSI)","Glasmail_*_x64_en-US.msi","Für Verteilung im Unternehmen"],["macOS 11+","Glasmail_*_universal.dmg","Apple Silicon und Intel"],["Debian, Ubuntu, Mint","Glasmail_*_amd64.deb","sudo apt install ./Glasmail_*_amd64.deb"],["Fedora, openSUSE","Glasmail-*.x86_64.rpm","sudo dnf install ./Glasmail-*.x86_64.rpm"],["Andere Distributionen","Glasmail_*_amd64.AppImage","Ausführbar machen und starten"]];
-$("files").innerHTML = files.map(f=>`<a href="${R}"><b>${f[0]}</b><code>${f[1]}</code><span>${f[2]}</span></a>`).join('');
+$("files").innerHTML = files.map((f,i)=>`<a href="${R}"><b>${f[0]}</b><code id="fn${i}">${f[1]}</code><span>${f[2]}</span></a>`).join('');
+
+// Neuestes Release von der GitHub-API: Version, Datum, echte Dateinamen.
+// Schlägt der Abruf fehl (offline, Rate-Limit), bleiben die festen Angaben stehen.
+const fmtDate = s => new Date(s).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'});
+const fmtSize = b => (b/1048576).toLocaleString('de-DE',{maximumFractionDigits:1})+' MB';
+const toRe = g => new RegExp('^'+g.replace(/[.+^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*')+'$');
+fetch('https://api.github.com/repos/OpenSourceVibeCoded/glasmail/releases/latest',{headers:{Accept:'application/vnd.github+json'}})
+  .then(r => r.ok ? r.json() : Promise.reject(r.status))
+  .then(rel => {
+    const v = String(rel.tag_name||'').replace(/^v/,'');
+    if (!v) return;
+    const d = rel.published_at ? ' vom '+fmtDate(rel.published_at) : '';
+    $("ver").textContent = 'Version '+v;
+    $("rel").textContent = 'Aktuell: Version '+v+d;
+    const assets = Array.isArray(rel.assets) ? rel.assets : [];
+    files.forEach((f,i) => {
+      const a = assets.find(x => toRe(f[1]).test(x.name));
+      if (a) $("fn"+i).textContent = a.name+' · '+fmtSize(a.size);
+    });
+  })
+  .catch(() => {});
 
 // Kopieren
 const copy = (btn, pre) => btn.addEventListener('click', async () => {
