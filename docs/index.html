@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glasmail</title>
+<meta name="claude:search" content="Projektwebseite für Glasmail, einen quelloffenen E-Mail-Client für Windows, macOS und Linux mit Rust-Kern, Tauri-Oberfläche und Glas-Optik. Zeigt Funktionen, Anbieter, Sicherheit, Entwicklungsstand, Tastenkürzel und Download. Landingpage, Produktseite.">
+<meta name="description" content="Glasmail: quelloffener E-Mail-Client für Windows, macOS und Linux. Rust-Kern, Tauri 2, Glas-Optik.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233f8cff'/%3E%3Cstop offset='1' stop-color='%235b62e6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='url(%23g)'/%3E%3Crect x='14' y='20' width='36' height='24' rx='3' fill='%23f6f8fd'/%3E%3Cpath d='M17 24l15 10 15-10' fill='none' stroke='%23467ae8' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1120);--bg2:light-dark(#f2f5fb,#121729);--ink:light-dark(#121624,#e9ecf5);--ink2:light-dark(#4d5468,#a3abc2);
+--line:light-dark(#dfe4ee,#242b44);--blue:#3f8cff;--indigo:#5b62e6;--acc:light-dark(#1f6fe5,#6aa8ff);--ok:light-dark(#18804a,#4cd38a);--no:light-dark(#a8571a,#f0b049);
+--night:#0a1026;--sans:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--disp:"Inter Tight","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--mono:"JetBrains Mono",Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:clip}
+a{color:var(--acc)}
+h1,h2,h3{font-family:var(--disp);line-height:1.05;margin:0;letter-spacing:-.015em}
+h2{font-size:clamp(30px,4.2vw,46px);font-weight:700}
+h3{font-size:19px;font-weight:600;line-height:1.25}
+p{margin:0}
+code,pre{font-family:var(--mono);font-size:14px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+.band{padding-block:clamp(56px,8vw,112px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.lead{font-size:18px;color:var(--ink2);max-width:62ch;margin-top:16px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Navigation */
+nav{position:sticky;top:0;z-index:20;background:rgba(10,16,38,.72);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border-bottom:1px solid rgba(255,255,255,.08)}
+nav .in{display:flex;align-items:center;gap:20px;height:60px;padding-inline:max(5vw,16px);max-width:none}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font:600 18px var(--disp)}
+.brand svg{width:30px;height:30px}
+.links{display:flex;gap:4px;margin-left:auto;overflow-x:auto}
+.links a{color:#c9d3f0;text-decoration:none;font-size:15px;padding:10px 12px;border-radius:8px;white-space:nowrap}
+.links a:hover{color:#fff;background:rgba(255,255,255,.08)}
+@media(max-width:760px){.links a.opt{display:none}}
+
+/* Hero */
+.hero{background:var(--night);color:#eef2ff;position:relative;overflow:hidden;padding-block:clamp(64px,9vw,128px)}
+.hero .in{position:relative;z-index:1}
+.wall{position:absolute;inset:0;z-index:0}
+.hero h1{font-size:clamp(40px,6.4vw,76px);font-weight:700;max-width:16ch}
+.hero .lead{color:#b8c3e6;font-size:clamp(17px,1.6vw,20px)}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:12px;font:600 16px var(--sans);text-decoration:none;border:1px solid transparent;cursor:pointer}
+.btn svg{width:18px;height:18px}
+.btn.pri{background:linear-gradient(180deg,#4f97ff,#2f74e8);color:#fff;box-shadow:0 8px 24px rgba(47,116,232,.45),inset 0 1px 0 rgba(255,255,255,.3)}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.sec{background:rgba(255,255,255,.08);color:#eef2ff;border-color:rgba(255,255,255,.16)}
+.btn.sec:hover{background:rgba(255,255,255,.14)}
+.btn:focus-visible,.links a:focus-visible,.copy:focus-visible{outline:3px solid #9cc4ff;outline-offset:2px}
+.meta{font-size:14px;color:#8c98c0;margin-top:14px}
+.os{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.os span{font-size:14px;padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#cdd6f3}
+
+
+/* Pfeiler */
+.pillars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:clamp(28px,4vw,56px);margin-top:48px}
+.pillars svg{width:40px;height:40px;margin-bottom:16px}
+.pillars p{color:var(--ink2);margin-top:8px}
+
+/* Stack-Diagramm */
+.alt{background:var(--bg2)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(32px,5vw,80px);align-items:center}
+@media(max-width:860px){.split{grid-template-columns:minmax(0,1fr)}}
+.stackd{display:grid;gap:10px}
+.layer{border-radius:14px;padding:16px 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center}
+.layer b{font:600 17px var(--disp)}
+.layer span{font-size:14px;opacity:.85}
+.layer i{grid-row:span 2;font-style:normal;font:500 13px var(--mono);opacity:.8}
+.l1{background:linear-gradient(135deg,#dfeaff,#eef0ff);color:#1a2350}
+.l2{background:#3f8cff;color:#fff}
+.l3{background:#2a3a8f;color:#fff}
+.l4{background:#141a3a;color:#dfe5ff}
+:root[data-theme=dark] .l1{background:linear-gradient(135deg,#283766,#2e2f6b);color:#e6ebff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .l1{background:linear-gradient(135deg,#283766,#2e2f6b);color:#e6ebff}}
+.arrow{justify-self:center;font-size:13px;color:var(--ink2);font-family:var(--mono)}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:2px 20px;margin-top:28px;font-size:14.5px}
+.mods div{padding:8px 0;border-bottom:1px solid var(--line)}
+.mods code{color:var(--acc);font-size:13.5px}
+.mods span{display:block;color:var(--ink2);font-size:13.5px}
+
+/* Tabellen */
+.tbl{margin-top:36px;border-top:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;font-size:14px;color:var(--ink2);padding:12px 14px 10px 0;border-bottom:1px solid var(--line)}
+td{padding:14px 14px 14px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td code{font-size:13px}
+td:first-child{font-weight:600}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--ink2);font-weight:400}.stack td:empty{display:none}}
+
+/* Sicherheit */
+.sec-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 clamp(28px,4vw,64px);margin-top:40px}
+.sec-grid div{padding:22px 0;border-top:1px solid var(--line)}
+.sec-grid h3{display:flex;gap:10px;align-items:center}
+.sec-grid h3 svg{width:20px;height:20px;color:var(--acc);flex:none}
+.sec-grid p{color:var(--ink2);margin-top:8px;font-size:15.5px}
+
+/* Status */
+.st-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,4vw,64px);margin-top:40px}
+@media(max-width:860px){.st-wrap{grid-template-columns:minmax(0,1fr)}}
+.st-head{display:flex;align-items:baseline;gap:14px;padding-bottom:14px;border-bottom:2px solid currentColor}
+.st-head strong{font:700 44px/1 var(--disp)}
+.st-head span{font-weight:600}
+.okc{color:var(--ok)}.noc{color:var(--no)}
+.st ul{list-style:none;margin:0;padding:0}
+.st li{padding:11px 0;border-bottom:1px solid var(--line);font-size:15.5px}
+.st li small{display:block;color:var(--ink2);font-size:14px;margin-top:2px}
+.note{margin-top:40px;padding:22px 24px;border-radius:14px;background:var(--bg2);border:1px solid var(--line);display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;font-size:15.5px}
+.alt .note{background:var(--bg)}
+.note svg{width:24px;height:24px;color:var(--no)}
+.note p+p{margin-top:8px}
+
+/* Tasten */
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:0 32px;margin-top:36px}
+.keys div{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+kbd{font:500 13px var(--mono);padding:4px 8px;border-radius:6px;border:1px solid var(--line);border-bottom-width:2px;background:var(--bg);white-space:nowrap}
+
+/* Code */
+.code{margin-top:20px;border-radius:14px;background:#0d1226;color:#dbe3ff;border:1px solid #232b4d;overflow:hidden}
+.code header{display:flex;justify-content:space-between;align-items:center;padding:8px 8px 8px 18px;border-bottom:1px solid #232b4d;font-size:13.5px;color:#8f9bc6}
+.code pre{margin:0;padding:18px;line-height:1.7}
+.code .c{color:#6f7ba6}
+.copy{min-height:36px;padding:0 14px;border-radius:8px;border:1px solid #2f3a66;background:#18203f;color:#dbe3ff;font:500 14px var(--sans);cursor:pointer}
+.copy:hover{background:#212a52}
+.req{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px;margin-top:28px}
+.req div{padding:16px 0;border-top:1px solid var(--line)}
+.req b{display:block}
+.req span{font-size:14.5px;color:var(--ink2)}
+
+/* Download-Band */
+.dl{background:var(--night);color:#eef2ff;position:relative;overflow:hidden}
+.dl .in{position:relative;z-index:1}
+.dl h2{color:#fff}
+.dl .lead{color:#b8c3e6}
+.files{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin-top:36px}
+.files a{display:block;padding:18px 20px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#eef2ff;text-decoration:none;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.files a:hover{background:rgba(255,255,255,.1);border-color:rgba(140,180,255,.5)}
+.files a:focus-visible{outline:3px solid #9cc4ff;outline-offset:2px}
+.files b{font:600 18px var(--disp);display:block}
+.files code{display:block;margin-top:6px;color:#9fb6ff;font-size:13px}
+.files span{display:block;margin-top:6px;font-size:14px;color:#9aa6cc}
+.first{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;margin-top:40px;font-size:15px;color:#c3cdeb}
+.first b{color:#fff;display:block;margin-bottom:4px}
+.first code{color:#9fb6ff;font-size:13px}
+
+footer{background:#070b1c;color:#8c98c0;font-size:14.5px;padding:32px max(5vw,16px)}
+footer .in{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center}
+footer a{color:#c9d3f0}
+footer .brand{font-size:16px}
+footer .sp{margin-left:auto}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="in">
+    <a class="brand" href="#top" aria-label="Glasmail Startseite">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3f8cff"/><stop offset="1" stop-color="#5b62e6"/></linearGradient></defs><rect x="4" y="4" width="56" height="56" rx="12" fill="url(#lg)"/><path d="M10 10h44a4 4 0 0 1 4 4v12a7 7 0 0 1-7 7H13a7 7 0 0 1-7-7V14a4 4 0 0 1 4-4z" fill="#fff" opacity=".18"/><rect x="14" y="20" width="36" height="24" rx="3" fill="#f6f8fd"/><path d="M17 24l15 10 15-10" fill="none" stroke="#467ae8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Glasmail
+    </a>
+    <div class="links">
+      <a href="#funktionen">Funktionen</a>
+      <a class="opt" href="#anbieter">Anbieter</a>
+      <a href="#sicherheit">Sicherheit</a>
+      <a class="opt" href="#stand">Stand</a>
+      <a class="opt" href="#bauen">Selbst bauen</a>
+      <a href="#download">Download</a>
+    </div>
+  </div>
+</nav>
+
+<header class="band hero" id="top">
+  <svg class="wall" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <radialGradient id="w1" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#3f8cff" stop-opacity=".75"/><stop offset="1" stop-color="#3f8cff" stop-opacity="0"/></radialGradient>
+      <radialGradient id="w2" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#5b62e6" stop-opacity=".7"/><stop offset="1" stop-color="#5b62e6" stop-opacity="0"/></radialGradient>
+      <radialGradient id="w3" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#22c3e6" stop-opacity=".5"/><stop offset="1" stop-color="#22c3e6" stop-opacity="0"/></radialGradient>
+      <linearGradient id="w4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1026"/><stop offset="1" stop-color="#101a44"/></linearGradient>
+    </defs>
+    <rect width="1200" height="800" fill="url(#w4)"/>
+    <circle cx="980" cy="160" r="360" fill="url(#w1)"/>
+    <circle cx="260" cy="700" r="420" fill="url(#w2)"/>
+    <circle cx="700" cy="620" r="300" fill="url(#w3)"/>
+    <path d="M0 560 C 240 480, 420 640, 680 560 S 1040 440, 1200 520 L1200 800 L0 800Z" fill="#2c3fb0" opacity=".45"/>
+    <path d="M0 640 C 300 580, 520 720, 820 650 S 1100 600, 1200 640 L1200 800 L0 800Z" fill="#3f8cff" opacity=".35"/>
+  </svg>
+  <div class="in">
+    <h1>E-Mail mit klarem Glas und einem Kern aus Rust.</h1>
+    <p class="lead">Glasmail ist ein quelloffener E-Mail-Client für Windows, macOS und Linux. Konten, Ordner, Nachrichtenliste und Lesebereich sind so angeordnet wie in einem gewohnten Desktop-Mailprogramm. Unter Windows scheint der Desktop durch das Fenster.</p>
+    <div class="cta">
+      <a class="btn pri" href="https://github.com/OpenSourceVibeCoded/glasmail/releases/latest">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
+        Glasmail herunterladen
+      </a>
+      <a class="btn sec" href="https://github.com/OpenSourceVibeCoded/glasmail">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>
+        Quellcode auf GitHub
+      </a>
+    </div>
+    <p class="meta">Version 0.1.1 · frühe Version · GPL-3.0 · kostenlos</p>
+    <div class="os"><span>Windows 10 und 11</span><span>macOS 11+ (Universal)</span><span>Linux: deb, rpm, AppImage</span></div>
+
+  </div>
+</header>
+
+<section class="band" id="funktionen">
+  <div class="in">
+    <h2>Ein Mailprogramm, wie man es kennt</h2>
+    <p class="lead">Glasmail ruft E-Mails per IMAP ab und versendet sie per SMTP. Mehrere Konten laufen nebeneinander. Die Nachrichten liegen in einer lokalen SQLite-Datenbank, Passwörter im Schlüsselspeicher des Systems.</p>
+    <div class="pillars" id="pillars"></div>
+  </div>
+</section>
+
+<section class="band alt" id="technik">
+  <div class="in split">
+    <div>
+      <h2>Rust für das Netz, React nur für die Ansicht</h2>
+      <p class="lead">Die Oberfläche hat keinen Netzwerkzugriff und bekommt nie Zugangsdaten zu sehen. Alles, was mit Servern, Passwörtern und Dateien zu tun hat, erledigt der Rust-Kern. Die Oberfläche erreicht ihn nur über geprüfte Tauri-Kommandos. Netzwerkzugriffe laufen asynchron auf tokio, SQLite in eigenen Threads, damit die Oberfläche nie hängt.</p>
+      <div class="mods" id="mods"></div>
+    </div>
+    <div class="stackd" aria-label="Schichten von Glasmail">
+      <div class="layer l1"><b>Oberfläche</b><i>React + TS</i><span>Sidebar, Liste, Lesebereich, Verfassen, Einrichtung</span></div>
+      <div class="arrow">↕ geprüfte Tauri-Kommandos · Ereignisse</div>
+      <div class="layer l2"><b>Desktop-Shell</b><i>Tauri 2</i><span>Fenster, Acrylic, Akzentfarbe, Dialoge</span></div>
+      <div class="layer l3"><b>Mail-Kern</b><i>Rust</i><span>IMAP, SMTP, MIME, OAuth, HTML-Bereinigung, Abgleich</span></div>
+      <div class="layer l4"><b>Ablage</b><i>SQLite · Keyring</i><span>Nachrichten lokal, Zugangsdaten im Systemspeicher</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="anbieter">
+  <div class="in">
+    <h2>Gmail, GMX, iCloud oder ein eigener Server</h2>
+    <p class="lead">Der Einrichtungsassistent erkennt den Anbieter an der Domain und prüft IMAP und SMTP samt Anmeldung, bevor das Konto gespeichert wird. Für andere Anbieter lassen sich die Server von Hand eintragen.</p>
+    <div class="tbl scroll">
+      <table class="stack">
+        <thead><tr><th>Anbieter</th><th>IMAP</th><th>SMTP</th><th>Anmeldung</th></tr></thead>
+        <tbody id="prov"></tbody>
+      </table>
+    </div>
+    <p class="lead" style="font-size:15.5px">Für Gmail mit OAuth brauchen Sie eine eigene Client-ID aus der Google Cloud Console, denn Glasmail bringt keine mit. Die Schritte stehen in der <a href="https://github.com/OpenSourceVibeCoded/glasmail#gmail-mit-oauth-einrichten">Anleitung im README</a>. Alternativ geht es mit einem App-Passwort. POP3 wird bewusst nicht unterstützt.</p>
+  </div>
+</section>
+
+<section class="band alt" id="sicherheit">
+  <div class="in">
+    <h2>Mails werden gelesen, nicht ausgeführt</h2>
+    <p class="lead">Fremde HTML-Mails werden bereinigt und in einer Sandbox angezeigt. Externe Bilder lädt Glasmail erst auf Klick. Verbindungen sind immer verschlüsselt, und die Logs enthalten keine Adressen und keine Inhalte.</p>
+    <div class="sec-grid" id="secg"></div>
+  </div>
+</section>
+
+<section class="band" id="stand">
+  <div class="in">
+    <h2>Was Version 0.1.1 kann und was noch fehlt</h2>
+    <p class="lead">Glasmail ist ein frühes Projekt. Die Liste unten entspricht dem Stand im Repository.</p>
+    <div class="st-wrap">
+      <div class="st"><div class="st-head okc"><strong id="nOk"></strong><span>Bereiche implementiert</span></div><ul id="ok"></ul></div>
+      <div class="st"><div class="st-head noc"><strong id="nNo"></strong><span>noch nicht implementiert</span></div><ul id="no"></ul></div>
+    </div>
+    <div class="note">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18v.01"/></svg>
+      <div>
+        <p><b>Teststand:</b> Unter Windows wurde der E-Mail-Abruf mit einem Gmail-Konto erprobt. Bei GMX und iCloud reichen die Tests bisher nur bis zur Anmeldung: Verbindung, TLS bzw. STARTTLS und das Ablehnen ungültiger Zugangsdaten. Die Versionen für macOS und Linux baut GitHub Actions; von Hand getestet wurden sie auf diesen Systemen noch nicht.</p>
+        <p>Probleme bitte als <a href="https://github.com/OpenSourceVibeCoded/glasmail/issues">Issue auf GitHub</a> melden.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="tasten">
+  <div class="in">
+    <h2>Mit der Tastatur bedienbar</h2>
+    <p class="lead">Die wichtigsten Aktionen haben Tastenkürzel. Sie entsprechen denen, die man von Desktop-Mailprogrammen unter Windows kennt.</p>
+    <div class="keys" id="keys"></div>
+  </div>
+</section>
+
+<section class="band" id="bauen">
+  <div class="in split" style="align-items:start">
+    <div>
+      <h2>Selbst bauen</h2>
+      <p class="lead">Unter Windows brauchen Sie Rust, die Visual Studio Build Tools und Node.js. Mit <code>npm run app:build</code> entstehen die startbare <code>glasmail.exe</code>, der NSIS-Installer und ein MSI-Paket.</p>
+      <div class="req" id="req"></div>
+    </div>
+    <div>
+      <div class="code">
+        <header>PowerShell<button class="copy" id="cp1" type="button">Kopieren</button></header>
+<pre id="src1"><span class="c"># Repository holen und Entwicklungsmodus starten</span>
+git clone https://github.com/OpenSourceVibeCoded/glasmail.git
+cd glasmail
+npm install
+npm run app:dev
+
+<span class="c"># Release-Build mit Installern</span>
+npm run app:build</pre>
+      </div>
+      <div class="code">
+        <header>Checks<button class="copy" id="cp2" type="button">Kopieren</button></header>
+<pre id="src2">npm run build
+cd src-tauri
+cargo test
+cargo test -- --ignored   <span class="c"># Live-Tests, Netzwerk nötig</span>
+cargo clippy --all-targets -- -D warnings</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band dl" id="download">
+  <svg class="wall" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="1200" height="600" fill="url(#w4)"/>
+    <circle cx="160" cy="80" r="320" fill="url(#w1)"/>
+    <circle cx="1080" cy="560" r="380" fill="url(#w2)"/>
+  </svg>
+  <div class="in">
+    <h2>Glasmail herunterladen</h2>
+    <p class="lead">Alle Installer werden von GitHub Actions gebaut und an das Release gehängt, zusammen mit <code>SHA256SUMS.txt</code> zum Prüfen.</p>
+    <div class="files" id="files"></div>
+    <div class="first">
+      <div><b>Windows</b>Der Installer ist nicht signiert. SmartScreen warnt beim ersten Start: „Weitere Informationen“, dann „Trotzdem ausführen“.</div>
+      <div><b>macOS</b>Die App ist nur ad-hoc signiert. Sie geben sie unter Systemeinstellungen › Datenschutz & Sicherheit frei, oder im Terminal mit <code>xattr -dr com.apple.quarantine /Applications/Glasmail.app</code></div>
+      <div><b>Linux</b>Zugangsdaten landen im Secret Service, also in GNOME Keyring oder in KWallet. Ohne laufenden Schlüsselbund-Dienst kann Glasmail keine Konten speichern.</div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="in">
+    <span class="brand"><svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="12" fill="url(#lg)"/><rect x="14" y="20" width="36" height="24" rx="3" fill="#f6f8fd"/><path d="M17 24l15 10 15-10" fill="none" stroke="#467ae8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Glasmail</span>
+    <span>Freie Software unter der GNU GPL v3.0 oder später</span>
+    <span class="sp"><a href="https://github.com/OpenSourceVibeCoded/glasmail">GitHub</a> · <a href="https://github.com/OpenSourceVibeCoded/glasmail/releases">Releases</a> · <a href="https://github.com/OpenSourceVibeCoded/glasmail/issues">Issues</a> · <a href="https://github.com/OpenSourceVibeCoded/glasmail/blob/main/LICENSE">Lizenz</a></span>
+  </div>
+</footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  inbox:'<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6z"/>',
+  send:'<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
+  draft:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  arch:'<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/>',
+  spam:'<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  img:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
+  file:'<path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5"/>',
+  log:'<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/>',
+  key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>'
+};
+
+
+// Funktionen
+const pil=[
+ [`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="6" width="36" height="28" rx="6" fill="#3f8cff" opacity=".18"/><rect x="2" y="6" width="11" height="28" rx="6" fill="#3f8cff"/><rect x="15" y="10" width="10" height="20" rx="2" fill="#5b62e6" opacity=".55"/><rect x="27" y="10" width="8" height="20" rx="2" fill="#5b62e6" opacity=".3"/></svg>`,"Drei Spalten wie gewohnt","Konten und Ordner links, Nachrichten in der Mitte, die gewählte Mail rechts. Ungelesen, Anhang und Beantwortet sind in der Liste markiert."],
+ [`<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#3f8cff" opacity=".18"/><path d="M12 20a8 8 0 0 1 14-5.3M28 20a8 8 0 0 1-14 5.3" stroke="#3f8cff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M26 9v6h-6M14 31v-6h6" stroke="#5b62e6" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,"Sauberer Abgleich","Pro Ordner die neuesten 300 Nachrichten, ältere bei Bedarf. Flags, gelöschte Nachrichten und UIDVALIDITY werden abgeglichen, automatisch alle fünf Minuten oder mit F5."],
+ [`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="8" width="32" height="24" rx="4" fill="#3f8cff" opacity=".18"/><path d="M8 13l12 8 12-8" stroke="#3f8cff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31" cy="29" r="7" fill="#5b62e6"/><path d="M28 29h6M31 26v6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>`,"Schreiben, antworten, weiterleiten","Antworten, Allen antworten und Weiterleiten mit den Originalanhängen. Entwürfe werden automatisch lokal gespeichert, gesendete Mails landen per IMAP im Ordner „Gesendet“."],
+ [`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="5" width="34" height="30" rx="6" fill="#5b62e6" opacity=".2"/><rect x="7" y="9" width="26" height="22" rx="4" fill="#3f8cff" opacity=".45"/><path d="M7 15h26" stroke="#fff" stroke-width="2" opacity=".8"/><circle cx="30" cy="12" r="1.6" fill="#fff"/></svg>`,"Glas-Optik","Unter Windows 11 Acrylic oder Mica, die Windows-Akzentfarbe, ein rahmenloses Fenster mit eigener Titelleiste und ein heller und ein dunkler Modus. Unter macOS und Linux sind die Flächen deckend."]
+];
+$("pillars").innerHTML = pil.map(p=>`<div>${p[0]}<h3>${p[1]}</h3><p>${p[2]}</p></div>`).join('');
+
+// Module
+const mods=[["imap.rs","IMAP-Client, eine Sitzung pro Konto"],["smtp.rs","Versand und Aufbau der MIME-Nachricht"],["oauth.rs","Google OAuth 2.0 mit PKCE"],["sanitize.rs","HTML-Bereinigung mit ammonia"],["secrets.rs","Zugriff auf den Schlüsselspeicher"],["sync.rs","Abgleich und Ereignisse an die Oberfläche"]];
+$("mods").innerHTML = mods.map(m=>`<div><code>${m[0]}</code><span>${m[1]}</span></div>`).join('');
+
+// Anbieter
+const prov=[
+ ["Gmail","imap.gmail.com:993 SSL/TLS","smtp.gmail.com:465 SSL/TLS","OAuth 2.0 (XOAUTH2) oder App-Passwort"],
+ ["GMX (.de/.net/.at/.ch)","imap.gmx.net:993 SSL/TLS","mail.gmx.net:587 STARTTLS","Passwort; „POP3/IMAP Abruf“ im Postfach aktivieren"],
+ ["GMX (.com)","imap.gmx.com:993 SSL/TLS","mail.gmx.com:587 STARTTLS","Passwort"],
+ ["iCloud Mail","imap.mail.me.com:993 SSL/TLS","smtp.mail.me.com:587 STARTTLS","App-spezifisches Passwort"],
+ ["Andere","manuell","manuell","Passwort (PLAIN/LOGIN), nur über TLS oder STARTTLS"]
+];
+$("prov").innerHTML = prov.map(r=>`<tr>${r.map((c,i)=>`<td>${i===1||i===2?`<code>${c}</code>`:c}</td>`).join('')}</tr>`).join('');
+
+// Sicherheit
+const sec=[
+ ["shield","HTML in der Sandbox","ammonia entfernt Skripte, Event-Handler, Formulare, iframes und javascript:-Links. Angezeigt wird die Mail in einem sandbox-iframe ohne Skriptrechte, mit der Content-Security-Policy default-src 'none'."],
+ ["img","Externe Bilder erst auf Klick","Tracking-Pixel laden nicht von selbst. Eingebettete cid:-Bilder werden lokal aufgelöst. Links öffnen nur im Standardbrowser und nur, wenn sie mit http oder https beginnen."],
+ ["key","Zugangsdaten im Systemspeicher","Passwörter und Refresh-Tokens liegen in der Windows-Anmeldeinformationsverwaltung, im macOS-Schlüsselbund oder im Secret Service. Access-Tokens bleiben nur im Arbeitsspeicher."],
+ ["lock","Immer verschlüsselt","Nur SSL/TLS oder STARTTLS, mit regulärer Prüfung von Zertifikat und Hostnamen. Einen unverschlüsselten Modus gibt es nicht."],
+ ["file","Vorsicht bei Anhängen","Gespeichert wird nur über den Dialog „Speichern unter“. Die Dateinamen werden bereinigt: keine Pfade, keine reservierten Namen, keine Bidi-Zeichen. Nichts wird automatisch geöffnet."],
+ ["log","Logs ohne Inhalte","Protokolliert werden Kontonummern, Fehlerarten und Ereignisse, aber keine Adressen, Inhalte oder Tokens. Die Oberfläche darf außer den eigenen Kommandos nur Bestätigungsdialoge zeigen."]
+];
+$("secg").innerHTML = sec.map(s=>`<div><h3>${ic(I[s[0]])}${s[1]}</h3><p>${s[2]}</p></div>`).join('');
+
+// Stand
+const ok=[
+ ["Einrichtungsassistent mit Prüfung vor dem Speichern","Anbietererkennung über die Domain, manuelle Konfiguration von IMAP und SMTP"],
+ ["Mehrere Konten, Ordner über SPECIAL-USE",""],
+ ["Lesen, Verschieben, Archivieren, Löschen","Endgültiges Löschen erst nach Rückfrage"],
+ ["Antworten, Weiterleiten, Senden per SMTP","Gesendete Mails per IMAP APPEND im Ordner „Gesendet“"],
+ ["Entwürfe","nur lokal, kein Abgleich mit dem Server"],
+ ["Suche nach Absender, Betreff und Inhalt","nur in bereits geladenen Nachrichten"],
+ ["Anhänge ansehen, speichern und anhängen",""],
+ ["Gmail per OAuth oder App-Passwort, GMX, iCloud","live nur bis zur Anmeldung getestet, Gmail-Abruf unter Windows erprobt"]
+];
+const no=[
+ ["POP3","bewusst nicht, denn ohne Ordner auf dem Server gibt es keinen sauberen Abgleich"],
+ ["HTML-Editor","gesendet wird Nur-Text"],
+ ["IMAP IDLE (Push)","stattdessen Abgleich alle fünf Minuten und mit F5/F9"],
+ ["Mehrfachauswahl in der Liste",""],
+ ["Kontakte, Kalender, Regeln, Signaturen",""],
+ ["Code-Signatur der Installer","SmartScreen und macOS warnen beim ersten Start"]
+];
+const li = a => a.map(x=>`<li>${x[0]}${x[1]?`<small>${x[1]}</small>`:''}</li>`).join('');
+$("ok").innerHTML=li(ok); $("no").innerHTML=li(no);
+$("nOk").textContent=ok.length; $("nNo").textContent=no.length;
+
+// Tasten
+const keys=[["Neue E-Mail","Strg+N"],["Antworten","Strg+R"],["Allen antworten","Strg+Umschalt+R"],["Weiterleiten","Strg+F"],["Als gelesen markieren","Strg+Q"],["Als ungelesen markieren","Strg+U"],["Löschen","Entf"],["Vorherige / nächste","↑ / ↓"],["Suche","Strg+E"],["Senden/Empfangen","F5 / F9"],["Senden (Verfassen)","Strg+Eingabe"],["Entwurf speichern","Strg+S"]];
+$("keys").innerHTML = keys.map(k=>`<div><span>${k[0]}</span><kbd>${k[1]}</kbd></div>`).join('');
+
+// Voraussetzungen
+const req=[["Rust (stable, MSVC)","winget install Rustlang.Rustup"],["VS 2022 Build Tools","Workload „Desktopentwicklung mit C++“"],["Node.js LTS","winget install OpenJS.NodeJS.LTS"],["WebView2","unter Windows 11 vorinstalliert"]];
+$("req").innerHTML = req.map(r=>`<div><b>${r[0]}</b><span>${r[1]}</span></div>`).join('');
+
+// Downloads
+const R="https://github.com/OpenSourceVibeCoded/glasmail/releases/latest";
+const files=[["Windows 10/11","Glasmail_*_x64-setup.exe","Empfohlen, ohne Administratorrechte"],["Windows (MSI)","Glasmail_*_x64_en-US.msi","Für Verteilung im Unternehmen"],["macOS 11+","Glasmail_*_universal.dmg","Apple Silicon und Intel"],["Debian, Ubuntu, Mint","Glasmail_*_amd64.deb","sudo apt install ./Glasmail_*_amd64.deb"],["Fedora, openSUSE","Glasmail-*.x86_64.rpm","sudo dnf install ./Glasmail-*.x86_64.rpm"],["Andere Distributionen","Glasmail_*_amd64.AppImage","Ausführbar machen und starten"]];
+$("files").innerHTML = files.map(f=>`<a href="${R}"><b>${f[0]}</b><code>${f[1]}</code><span>${f[2]}</span></a>`).join('');
+
+// Kopieren
+const copy = (btn, pre) => btn.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(pre.innerText.replace(/\s+#.*$/gm,'').replace(/^#.*\n/gm,'').trim()); btn.textContent='Kopiert'; }
+  catch { btn.textContent='Nicht möglich'; }
+  setTimeout(()=>btn.textContent='Kopieren',1600);
+});
+copy($("cp1"),$("src1")); copy($("cp2"),$("src2"));
+}
+</script>
+</body>
+</html>
