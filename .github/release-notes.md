@@ -1,3 +1,5 @@
+**Vorabversion (Pre-release):** Glasmail ist noch in Entwicklung und nicht für den produktiven Einsatz gedacht.
+
 Glasmail 0.3.0 bringt Kalender und Kontakte für IMAP-Konten (CalDAV/CardDAV) sowie zehn lokale Komfortfunktionen, darunter Später erinnern, Senden rückgängig machen und eine Datenschutzübersicht.
 
 ## Downloads
