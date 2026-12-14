@@ -1,6 +1,6 @@
 **Vorabversion (Pre-release):** Glasmail ist noch in Entwicklung und nicht für den produktiven Einsatz gedacht.
 
-Glasmail 0.3.0 bringt Kalender und Kontakte für IMAP-Konten (CalDAV/CardDAV) sowie zehn lokale Komfortfunktionen, darunter Später erinnern, Senden rückgängig machen und eine Datenschutzübersicht.
+Glasmail 0.3.1 ist ein kleines Update zu 0.3.0: Ordner lassen sich jetzt anlegen, Nachrichten haben ein Rechtsklickmenü, und Löschen wirkt sofort. Die Neuerungen von 0.3.0 (CalDAV/CardDAV und zehn Komfortfunktionen) stehen in den [Release-Notes zu 0.3.0](https://github.com/OpenSourceVibeCoded/glasmail/releases/tag/v0.3.0).
 
 ## Downloads
 
@@ -23,23 +23,14 @@ Prüfsummen stehen in `SHA256SUMS.txt`. Ein Update über eine vorhandene Install
 
 ## Neu in dieser Version
 
-- **Kalender und Kontakte per CalDAV/CardDAV** für IMAP-Konten (z. B. iCloud, GMX oder eigene Server), über „Verbinden“ im Kalender bzw. in den Kontakten. Gmail bleibt vorerst ohne Kalender und Kontakte.
-- **Später erinnern:** Eine Nachricht wird in Glasmail ausgeblendet und erscheint zum gewählten Zeitpunkt wieder als ungelesen. Auf dem Server bleibt sie unverändert.
-- **Senden rückgängig machen:** Gesendet wird erst nach einer einstellbaren Wartezeit (Aus, 5, 10, 20 oder 30 Sekunden). Bis dahin lässt sich der Versand abbrechen oder sofort auslösen.
-- **Anhänge an einem Ort** (Strg+4): alle Anhänge aus allen Konten, nach Dateityp, Konto, Person und Text filterbar, mit Sprung zur Nachricht.
-- **Newsletter & Regeln:**
-  - Newsletter gesammelt anzeigen, mit „Abmelden“ (öffnet die Abmeldeseite oder bereitet eine Abmelde-Mail vor)
-  - Absender stummschalten (neue Mails gelten als gelesen) oder blockieren (neue Mails gehen in den Spam-Ordner)
-  - Lokale Regeln wie „Wenn Absender-Domain …, dann in Ordner … verschieben“
-- **Schnellaktionen:** Archivieren, Gelesen, Markieren, Verschieben, Löschen oder Später direkt an der Nachricht in der Liste, frei wählbar und optional mit Einzeltasten.
-- **Datenschutzübersicht** pro Nachricht: externe Bilder, mutmaßliche Zählpixel, auffällige Links, Tracking-Parameter, SPF/DKIM/DMARC-Ergebnis und riskante Anhangstypen.
-- **Identitäten und Signaturen:** mehrere Absenderadressen pro Konto, jeweils mit eigener Signatur.
-- **Favoriten:** wichtige Kontakte in der Seitenleiste, mit schnellem Zugriff auf ihre Nachrichten und Anhänge.
-- **Suche in natürlicher Sprache:** Angaben wie „die Rechnung von letzter Woche“ oder „von Lena mit PDF“ werden erkannt; die Deutung steht über den Treffern. Regelbasiert, keine KI.
-- Markieren per Strg+Umschalt+G.
+- **Neue Ordner anlegen:** über das Zahnrad am Konto („Neuer Ordner…“) oder per Rechtsklick auf einen Ordner („Neuer Unterordner…“). Der Ordner wird direkt auf dem Mailserver angelegt (IMAP inklusive Gmail, GMX und iCloud sowie Exchange) und erscheint damit auch im Webmail. Umbenennen und Löschen von Ordnern gibt es noch nicht.
+- **Rechtsklickmenü auf Nachrichten:** Öffnen sowie alle Schnellaktionen (gelesen/ungelesen, markieren, später erinnern, archivieren, verschieben, löschen), auch per Menütaste oder Umschalt+F10.
+- **Sofortiges Löschen:** Löschen, Archivieren und Verschieben nehmen die Nachricht sofort aus der Liste; der Mailserver wird im Hintergrund aktualisiert. Schlägt das fehl, erscheint die Nachricht wieder, zusammen mit einer Fehlermeldung.
+- **Sanftere Animationen:** Entfernte Zeilen klappen zu, und der Lesebereich blendet weich ein. Die Windows-Einstellung „Animationen anzeigen: aus“ wird beachtet.
 
 ## Teststand
 
+- Ordner anlegen, Rechtsklickmenü und sofortiges Löschen (neu in 0.3.1) sind mit Beispieldaten und automatischen Tests geprüft, aber noch nicht gegen echte Mailserver.
 - CalDAV/CardDAV wurde gegen einen lokalen Radicale-Server getestet, noch nicht gegen iCloud oder GMX.
 - Die neuen Komfortfunktionen sind mit Beispieldaten und automatischen Tests geprüft, aber noch nicht gegen echte Postfächer.
 - Exchange (lokaler Server) wurde mit 0.2.0 unter Windows mit einem On-Premises-Server erfolgreich getestet; die NTLM-Anmeldung ist zusätzlich gegen die Testwerte der Spezifikation (MS-NLMP) geprüft.
