@@ -71,6 +71,8 @@ import {
 } from "./view";
 
 const PAGE = 500;
+/** Dauer der Ausblend-Animation einer Zeile (muss zu .message-row[data-leaving] passen) */
+const ROW_OUT_MS = 220;
 
 type Module = "mail" | "calendar" | "contacts" | "attachments";
 
@@ -122,6 +124,12 @@ export default function App() {
   const [folders, setFolders] = useState<Record<number, Folder[]>>({});
   const [selection, setSelection] = useState<Selection | null>(null);
   const [messages, setMessages] = useState<MessageSummary[]>([]);
+  /** Nachrichten, die gerade aus der Liste herausanimiert werden */
+  const [leaving, setLeaving] = useState<ReadonlySet<number>>(new Set());
+  /** Nachrichten, deren Löschen/Verschieben auf dem Server noch läuft: bleiben ausgeblendet */
+  const pendingRemoval = useRef(new Set<number>());
+  const withoutPending = (l: MessageSummary[]) =>
+    pendingRemoval.current.size ? l.filter((m) => !pendingRemoval.current.has(m.id)) : l;
   const [localCount, setLocalCount] = useState(0);
   const [limit, setLimit] = useState(PAGE);
   const [listLoading, setListLoading] = useState(false);
@@ -130,6 +138,8 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<MessageSummary[] | null>(null);
+  /** Erzwingt eine erneute Suche (z. B. wenn eine Nachricht nach einem Fehler zurückkehrt) */
+  const [searchNonce, setSearchNonce] = useState(0);
   const [syncing, setSyncing] = useState<Record<number, boolean>>({});
   const [syncErrors, setSyncErrors] = useState<Record<number, string | null>>({});
   const [composer, setComposer] = useState<{ key: number; draft: Draft } | null>(null);
@@ -209,7 +219,10 @@ export default function App() {
       }),
     [visible, folderView, showRecipients, collapsedGroups, expandedThreads],
   );
-  const navIds = useMemo(() => rows.flatMap((r) => (r.kind === "msg" ? [r.msg.id] : [])), [rows]);
+  const navIds = useMemo(
+    () => rows.flatMap((r) => (r.kind === "msg" && !leaving.has(r.msg.id) ? [r.msg.id] : [])),
+    [rows, leaving],
+  );
 
   const updateLayout = useCallback((patch: Partial<LayoutSettings>) => setLayout((l) => ({ ...l, ...patch })), []);
   const updateView = (patch: Partial<FolderView>) => {
@@ -352,7 +365,7 @@ export default function App() {
       }
       // Nur die jüngste Anfrage übernehmen (Ordner- oder Ansichtswechsel während des Ladens)
       if (req === requestRef.current) {
-        setMessages(page.messages);
+        setMessages(withoutPending(page.messages));
         setLocalCount(page.localCount);
         setMatchingCount(page.matchingCount);
         setListError(null);
@@ -448,13 +461,13 @@ export default function App() {
       api
         .searchMessages(q, selection?.kind === "folder" ? selection.accountId : null, null, listQuery)
         .then((r) => {
-          setSearchResults(r.messages);
+          setSearchResults(withoutPending(r.messages));
           setSearchInterp(r.interpretation);
         })
         .catch((e) => toast(errorMessage(e), "error"));
     }, 250);
     return () => window.clearTimeout(t);
-  }, [query, selection, toast, listQuery]);
+  }, [query, selection, toast, listQuery, searchNonce]);
 
   // ---------------------------------------------------------------- Aktionen
   const patchMessages = (ids: number[], patch: Partial<MessageSummary>) => {
@@ -463,14 +476,46 @@ export default function App() {
     setSearchResults((r) => (r ? upd(r) : r));
   };
 
+  /** Entfernt Nachrichten aus der Liste: Auswahl springt sofort weiter, die Zeile klappt animiert zu. */
   const removeFromList = (ids: number[]) => {
-    const idx = navIds.indexOf(selectedId ?? -1);
-    const remaining = navIds.filter((id) => !ids.includes(id));
-    const next = remaining[Math.min(Math.max(idx, 0), remaining.length - 1)] ?? null;
-    setMessages((l) => l.filter((m) => !ids.includes(m.id)));
-    setSearchResults((r) => (r ? r.filter((m) => !ids.includes(m.id)) : r));
-    setSelectedId(next);
-    if (next == null) setReaderOpen(false);
+    if (ids.includes(selectedId ?? -1)) {
+      const idx = navIds.indexOf(selectedId ?? -1);
+      const remaining = navIds.filter((id) => !ids.includes(id));
+      const next = remaining[Math.min(Math.max(idx, 0), remaining.length - 1)] ?? null;
+      setSelectedId(next);
+      if (next == null) setReaderOpen(false);
+    }
+    setLeaving((s) => new Set([...s, ...ids]));
+    window.setTimeout(() => {
+      setMessages((l) => l.filter((m) => !ids.includes(m.id)));
+      setSearchResults((r) => (r ? r.filter((m) => !ids.includes(m.id)) : r));
+      setLeaving((s) => {
+        const n = new Set(s);
+        ids.forEach((id) => n.delete(id));
+        return n;
+      });
+    }, ROW_OUT_MS);
+  };
+
+  /**
+   * Entfernt Nachrichten sofort aus der Oberfläche und führt die Serveraktion im Hintergrund aus.
+   * Schlägt sie fehl, erscheinen die Nachrichten wieder und es gibt eine Fehlermeldung –
+   * ein Erfolg wird nie vorgetäuscht.
+   */
+  const removeInBackground = (ids: number[], op: () => Promise<void>, failure: string, onDone?: () => void) => {
+    ids.forEach((id) => pendingRemoval.current.add(id));
+    removeFromList(ids);
+    op()
+      .then(() => {
+        ids.forEach((id) => pendingRemoval.current.delete(id));
+        onDone?.();
+      })
+      .catch((e) => {
+        ids.forEach((id) => pendingRemoval.current.delete(id));
+        toast(`${failure}: ${errorMessage(e)} Die Nachricht ist wieder in der Liste.`, "error");
+        void loadList(true);
+        setSearchNonce((n) => n + 1);
+      });
   };
 
   const toggleSet = (setter: typeof setCollapsedGroups, key: string, on?: boolean) =>
@@ -550,13 +595,9 @@ export default function App() {
     setMoveOpen(false);
     if (!msg || target.id === msg.folderId) return;
     const id = msg.id;
-    try {
-      await api.moveMessages([id], target.id);
-      removeFromList([id]);
-      toast(`Verschoben nach „${folderLabel(target)}“.`);
-    } catch (e) {
-      toast(errorMessage(e), "error");
-    }
+    removeInBackground([id], () => api.moveMessages([id], target.id), "Verschieben fehlgeschlagen", () =>
+      toast(`Verschoben nach „${folderLabel(target)}“.`),
+    );
   };
 
   const archive = (msg: MessageSummary | null = selectedSummary) => {
@@ -612,12 +653,7 @@ export default function App() {
       if (!ok) return;
     }
     const id = selectedSummary.id;
-    try {
-      await api.deleteMessages([id], permanent);
-      removeFromList([id]);
-    } catch (e) {
-      toast(errorMessage(e), "error");
-    }
+    removeInBackground([id], () => api.deleteMessages([id], permanent), "Löschen fehlgeschlagen");
   };
 
   const syncAll = async () => {
@@ -1310,6 +1346,7 @@ export default function App() {
                     onColWidth={(id, w) => updateLayout({ colWidths: { ...layout.colWidths, [id]: w } })}
                     onLoadOlder={loadOlder}
                     onQuickAction={quickAction}
+                    leavingIds={leaving}
                     snoozeUndoes={selection?.kind === "snoozed"}
                     searchChips={searchInterp}
                     emptyText={

@@ -777,7 +777,7 @@ textarea,
   padding: 8px 10px 9px 4px;
   border-radius: var(--radius);
   gap: 4px;
-  transition: background 0.08s;
+  transition: background 0.14s ease;
 }
 .message-row:hover {
   background: var(--hover);
@@ -787,6 +787,7 @@ textarea,
 }
 .message-row.selected::before {
   content: "";
+  animation: bar-in 0.18s cubic-bezier(0.2, 0.9, 0.3, 1);
   position: absolute;
   left: 0;
   top: 10px;
@@ -3042,6 +3043,7 @@ body.dragging * {
 }
 .message-row:hover .quick-actions {
   display: flex;
+  animation: qa-in 0.14s ease-out;
 }
 .qa-btn {
   display: inline-grid;
@@ -3614,4 +3616,49 @@ body.dragging * {
 }
 .dialog.new-folder {
   width: min(460px, 100%);
+}
+
+/* Sanftere Bewegungen: Zeilen zuklappen, Lesebereich einblenden */
+.message-row[data-leaving] {
+  height: 0 !important;
+  min-height: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  opacity: 0;
+  transform: translateX(-14px);
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    height 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    padding 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.14s ease-out,
+    transform 0.18s ease-in;
+}
+.message-row[data-leaving] .quick-actions {
+  display: none;
+}
+.reader-scroll.enter {
+  animation: reader-in 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes reader-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes qa-in {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) translateX(4px);
+  }
+}
+@keyframes bar-in {
+  from {
+    transform: scaleY(0.3);
+    opacity: 0;
+  }
+}
+/* Ladeanzeige erst zeigen, wenn es wirklich dauert (kein Aufblitzen beim Weiterspringen) */
+.state-box.delayed {
+  animation: fade 0.2s ease-out 0.25s both;
 }
