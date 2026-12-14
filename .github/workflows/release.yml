@@ -43,7 +43,7 @@ jobs:
             git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || { echo "Tag $TAG fehlt"; exit 1; }
             id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
                    -f tag_name="$TAG" -f name="Glasmail ${TAG#v}" \
-                   -F draft=true -F body=@.github/release-notes.md --jq .id)
+                   -F draft=true -F prerelease=true -F body=@.github/release-notes.md --jq .id)
           fi
           if [ -z "$id" ]; then echo "Release-ID konnte nicht ermittelt werden"; exit 1; fi
           echo "Release-ID: $id"
@@ -134,5 +134,5 @@ jobs:
           upload=$(gh api "repos/$GH_REPO/releases/$id" --jq .upload_url | sed 's/{.*}//')
           curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: text/plain" \
             --data-binary @../SHA256SUMS.txt "$upload?name=SHA256SUMS.txt" >/dev/null
-          gh api -X PATCH "repos/$GH_REPO/releases/$id" -F draft=false -f make_latest=true >/dev/null
-          echo "Veröffentlicht."
+          gh api -X PATCH "repos/$GH_REPO/releases/$id" -F draft=false -F prerelease=true >/dev/null
+          echo "Als Vorabversion veröffentlicht."
