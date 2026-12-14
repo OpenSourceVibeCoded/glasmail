@@ -160,6 +160,13 @@ ALTER TABLE messages ADD COLUMN remote_id TEXT;
 CREATE INDEX idx_messages_remote ON messages(folder_id, remote_id);
 "#;
 
+/// v3: Kalender/Kontakte per CalDAV/CardDAV (Home-Collections und Benutzername)
+const SCHEMA_V3: &str = r#"
+ALTER TABLE accounts ADD COLUMN caldav_url TEXT;
+ALTER TABLE accounts ADD COLUMN carddav_url TEXT;
+ALTER TABLE accounts ADD COLUMN dav_username TEXT;
+"#;
+
 fn migrate(conn: &Connection) -> AppResult<()> {
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if version < 1 {
@@ -167,6 +174,9 @@ fn migrate(conn: &Connection) -> AppResult<()> {
     }
     if version < 2 {
         conn.execute_batch(&format!("BEGIN; {SCHEMA_V2} PRAGMA user_version = 2; COMMIT;"))?;
+    }
+    if version < 3 {
+        conn.execute_batch(&format!("BEGIN; {SCHEMA_V3} PRAGMA user_version = 3; COMMIT;"))?;
     }
     Ok(())
 }
@@ -209,6 +219,12 @@ pub struct AccountRow {
     pub kind: AccountKind,
     /// Nur Exchange: EWS-Adresse (https://…/EWS/Exchange.asmx)
     pub ews_url: Option<String>,
+    /// CalDAV: Home-Collection der Kalender (None = nicht verbunden)
+    pub caldav_url: Option<String>,
+    /// CardDAV: Home-Collection der Adressbücher (None = nicht verbunden)
+    pub carddav_url: Option<String>,
+    /// Benutzername für CalDAV/CardDAV
+    pub dav_username: Option<String>,
     pub email: String,
     pub display_name: String,
     pub provider: String,
@@ -230,6 +246,10 @@ pub struct AccountInfo {
     pub provider: String,
     pub auth_kind: AuthKind,
     pub kind: AccountKind,
+    /// Kalender verfügbar (Exchange oder verbundenes CalDAV)
+    pub has_calendar: bool,
+    /// Kontakte verfügbar (Exchange oder verbundenes CardDAV)
+    pub has_contacts: bool,
 }
 
 impl AccountRow {
@@ -241,6 +261,8 @@ impl AccountRow {
             display_name: self.display_name.clone(),
             provider: self.provider.clone(),
             auth_kind: self.auth_kind,
+            has_calendar: self.kind == AccountKind::Ews || self.caldav_url.is_some(),
+            has_contacts: self.kind == AccountKind::Ews || self.carddav_url.is_some(),
         }
     }
 }
@@ -251,6 +273,9 @@ fn account_from_row(r: &Row) -> rusqlite::Result<(AccountRow, String, String, St
             id: r.get("id")?,
             kind: AccountKind::parse(&r.get::<_, String>("kind")?),
             ews_url: r.get("ews_url")?,
+            caldav_url: r.get("caldav_url")?,
+            carddav_url: r.get("carddav_url")?,
+            dav_username: r.get("dav_username")?,
             email: r.get("email")?,
             display_name: r.get("display_name")?,
             provider: r.get("provider")?,
@@ -351,6 +376,15 @@ pub fn get_account(c: &Connection, id: i64) -> AppResult<AccountRow> {
         .optional()?
         .ok_or_else(|| AppError::NotFound("Konto".into()))?;
     finish_account(t)
+}
+
+/// Speichert (oder löscht mit None) die CalDAV-/CardDAV-Verbindung eines Kontos.
+pub fn set_dav(c: &Connection, id: i64, caldav: Option<&str>, carddav: Option<&str>, user: Option<&str>) -> AppResult<()> {
+    c.execute(
+        "UPDATE accounts SET caldav_url = ?2, carddav_url = ?3, dav_username = ?4 WHERE id = ?1",
+        rusqlite::params![id, caldav, carddav, user],
+    )?;
+    Ok(())
 }
 
 pub fn delete_account(c: &Connection, id: i64) -> AppResult<()> {

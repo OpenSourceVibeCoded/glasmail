@@ -755,7 +755,12 @@ export default function App() {
       </nav>
       {module === "calendar" && (
         <main className="main">
-          <CalendarView accounts={accounts} onToast={toast} onAddAccount={() => setWizardOpen(true)} />
+          <CalendarView
+            accounts={accounts}
+            onToast={toast}
+            onAddAccount={() => setWizardOpen(true)}
+            onAccountsChanged={() => void loadAccounts()}
+          />
         </main>
       )}
       {module === "contacts" && (
@@ -764,6 +769,7 @@ export default function App() {
             accounts={accounts}
             onToast={toast}
             onAddAccount={() => setWizardOpen(true)}
+            onAccountsChanged={() => void loadAccounts()}
             onCompose={(accountId, to) => openComposer(emptyDraft(accountId, to))}
           />
         </main>

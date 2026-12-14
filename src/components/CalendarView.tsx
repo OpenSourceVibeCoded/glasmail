@@ -1,6 +1,6 @@
-// Kalender (Exchange über EWS). Termine werden bei jedem Anzeigen live vom Server geholt;
-// es gibt keinen Offline-Zwischenspeicher. IMAP-Konten haben (noch) keinen Kalender.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+// Kalender (Exchange über EWS oder CalDAV). Termine werden bei jedem Anzeigen live vom Server
+// geholt; es gibt keinen Offline-Zwischenspeicher. IMAP-Konten verbinden ihren Kalender per CalDAV.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import {
   CalendarDays,
@@ -19,8 +19,9 @@ import {
   X,
 } from "lucide-react";
 import { api, errorMessage } from "../api";
-import type { Account, CalendarEvent, CalendarEventDetail, EventInput, FreeBusy } from "../types";
+import type { Account, CalendarEvent, CalendarEventDetail, CalendarInfo, EventInput, FreeBusy } from "../types";
 import { ComingSoon } from "./ComingSoon";
+import { DavConnect } from "./DavConnect";
 
 type CalView = "day" | "workweek" | "week" | "month";
 
@@ -153,6 +154,10 @@ function placeDay(events: CalendarEvent[], day: Date): Placed[] {
   return out;
 }
 
+/** Kalenderfarbe als CSS-Variable (nur geprüfte #rrggbb-Werte vom Rust-Kern). */
+const evStyle = (e: CalendarEvent): CSSProperties =>
+  e.color && /^#[0-9a-f]{6}$/.test(e.color) ? ({ ["--ev" as string]: e.color } as CSSProperties) : {};
+
 function eventClass(e: CalendarEvent): string {
   const c = ["cal-event"];
   if (e.isCancelled) c.push("cancelled");
@@ -166,11 +171,12 @@ interface Props {
   accounts: Account[];
   onToast: (text: string, kind?: "info" | "error") => void;
   onAddAccount: () => void;
+  onAccountsChanged: () => void;
 }
 
-export function CalendarView({ accounts, onToast, onAddAccount }: Props) {
-  const ewsAccounts = accounts.filter((a) => a.kind === "ews");
-  const [accountId, setAccountId] = useState<number | null>(() => ewsAccounts[0]?.id ?? accounts[0]?.id ?? null);
+export function CalendarView({ accounts, onToast, onAddAccount, onAccountsChanged }: Props) {
+  const withCalendar = accounts.filter((a) => a.hasCalendar);
+  const [accountId, setAccountId] = useState<number | null>(() => withCalendar[0]?.id ?? accounts[0]?.id ?? null);
   const account = accounts.find((a) => a.id === accountId) ?? null;
   const [view, setView] = useState<CalView>(() => (localStorage.getItem("calendar.view") as CalView) || "workweek");
   const [anchor, setAnchor] = useState(() => startOfDay(new Date()));
@@ -184,7 +190,7 @@ export function CalendarView({ accounts, onToast, onAddAccount }: Props) {
 
   useEffect(() => localStorage.setItem("calendar.view", view), [view]);
   useEffect(() => {
-    if (accountId == null || !accounts.some((a) => a.id === accountId)) setAccountId(ewsAccounts[0]?.id ?? accounts[0]?.id ?? null);
+    if (accountId == null || !accounts.some((a) => a.id === accountId)) setAccountId(withCalendar[0]?.id ?? accounts[0]?.id ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accounts]);
 
@@ -194,8 +200,17 @@ export function CalendarView({ accounts, onToast, onAddAccount }: Props) {
     return Array.from({ length: n }, (_, i) => addDays(rStart, i));
   }, [rStart, rEnd]);
 
+  const [calendars, setCalendars] = useState<CalendarInfo[]>([]);
+  useEffect(() => {
+    setCalendars([]);
+    if (!account?.hasCalendar) return;
+    let alive = true;
+    api.listCalendars(account.id).then((c) => alive && setCalendars(c)).catch(() => undefined);
+    return () => { alive = false; };
+  }, [account?.id, account?.hasCalendar, reload]);
+
   const load = useCallback(async () => {
-    if (!account || account.kind !== "ews") return;
+    if (!account || !account.hasCalendar) return;
     const id = ++req.current;
     setLoading(true);
     setError(null);
@@ -244,6 +259,8 @@ export function CalendarView({ accounts, onToast, onAddAccount }: Props) {
         reminder: 15,
         freeBusy: allDay ? "Free" : "Busy",
         body: "",
+        calendarId: calendars.find((c) => !c.readOnly)?.id ?? null,
+        version: null,
       },
     });
   };
@@ -259,7 +276,7 @@ export function CalendarView({ accounts, onToast, onAddAccount }: Props) {
 
   const header = (
     <header className="commandbar cal-bar">
-      <button className="cmd-new" onClick={() => newEvent()} disabled={account.kind !== "ews"} title="Neuer Termin">
+      <button className="cmd-new" onClick={() => newEvent()} disabled={!account.hasCalendar || !calendars.some((c) => !c.readOnly)} title="Neuer Termin">
         <Plus size={16} /> Neuer Termin
       </button>
       <div className="toolbar-sep" />
@@ -274,33 +291,42 @@ export function CalendarView({ accounts, onToast, onAddAccount }: Props) {
           <button key={v} className={view === v ? "on" : ""} onClick={() => setView(v)}>{VIEW_LABELS[v]}</button>
         ))}
       </div>
-      <button className="icon-btn" onClick={() => setReload((n) => n + 1)} title="Aktualisieren" disabled={account.kind !== "ews"}>
+      <button className="icon-btn" onClick={() => setReload((n) => n + 1)} title="Aktualisieren" disabled={!account.hasCalendar}>
         <RefreshCw size={15} className={loading ? "spin" : ""} />
       </button>
       {accounts.length > 1 && (
         <select className="cal-account" value={account.id} onChange={(e) => { setAccountId(Number(e.target.value)); setSelected(null); }} aria-label="Konto">
           {accounts.map((a) => (
-            <option key={a.id} value={a.id}>{a.email}{a.kind === "ews" ? "" : " (Demnächst)"}</option>
+            <option key={a.id} value={a.id}>{a.email}{a.hasCalendar ? "" : " (nicht verbunden)"}</option>
           ))}
         </select>
       )}
     </header>
   );
 
-  if (account.kind !== "ews") {
+  if (!account.hasCalendar) {
     return (
       <div className="module">
         {header}
-        <ComingSoon icon={<CalendarDays size={28} />} title="Kalender für dieses Konto – Demnächst" soon>
-          <p>
-            Für {account.email} ist noch kein Kalender verfügbar. Die Anbindung per CalDAV (z. B. iCloud, GMX, Google) ist
-            geplant, aber noch nicht umgesetzt.
-          </p>
-          <p>Kalender werden derzeit für Exchange-Konten (lokaler Server) unterstützt.</p>
-        </ComingSoon>
+        <DavConnect account={account} icon={<CalendarDays size={28} />} onConnected={onAccountsChanged} />
       </div>
     );
   }
+
+  const disconnect = async () => {
+    const ok = await ask(
+      `Kalender und Kontakte von ${account.email} trennen? Auf dem Server wird nichts gelöscht; Sie können sie später wieder verbinden.`,
+      { title: "Verbindung trennen", kind: "warning", okLabel: "Trennen", cancelLabel: "Abbrechen" },
+    );
+    if (!ok) return;
+    try {
+      await api.disconnectDav(account.id);
+      setSelected(null);
+      onAccountsChanged();
+    } catch (e) {
+      onToast(errorMessage(e), "error");
+    }
+  };
 
   return (
     <div className="module">
@@ -309,6 +335,17 @@ export function CalendarView({ accounts, onToast, onAddAccount }: Props) {
         <div className="banner error" role="alert">
           <span>{error}</span>
           <button className="link-btn" onClick={() => setReload((n) => n + 1)}>Erneut versuchen</button>
+        </div>
+      )}
+      {account.kind !== "ews" && (
+        <div className="cal-legend">
+          {calendars.map((c) => (
+            <span key={c.id} className="cal-legend-item" style={c.color ? ({ ["--ev" as string]: c.color } as CSSProperties) : undefined}>
+              <span className="cal-legend-dot" /> {c.name}{c.readOnly ? " (nur lesen)" : ""}
+            </span>
+          ))}
+          <span className="commandbar-spacer" />
+          <button className="link-btn small" onClick={disconnect}>Verbindung trennen</button>
         </div>
       )}
       <div className="cal-body">
@@ -342,6 +379,8 @@ export function CalendarView({ accounts, onToast, onAddAccount }: Props) {
                 reminder: d.reminderSet ? d.reminderMinutes : null,
                 freeBusy: d.freeBusy,
                 body: d.body,
+                calendarId: d.calendarId,
+                version: d.version,
               },
             })}
             onToast={onToast}
@@ -354,6 +393,8 @@ export function CalendarView({ accounts, onToast, onAddAccount }: Props) {
           eventId={editor.id}
           initial={editor.initial}
           wasMeeting={editor.isMeeting}
+          canInvite={account.kind === "ews"}
+          calendars={calendars.filter((c) => !c.readOnly)}
           onClose={() => setEditor(null)}
           onSaved={(id) => {
             setEditor(null);
@@ -403,7 +444,7 @@ function TimeGrid({ days, events, selected, onSelect, onNew }: {
         {days.map((d) => (
           <div key={d.getTime()} className="cal-allday-cell" onDoubleClick={() => onNew(d, true)}>
             {allDay.filter((e) => coversDay(e, d)).map((e) => (
-              <button key={e.id} className={`${eventClass(e)} chip ${selected === e.id ? "sel" : ""}`} onClick={() => onSelect(e.id)} title={e.subject}>
+              <button key={e.id} className={`${eventClass(e)} chip ${selected === e.id ? "sel" : ""}`} style={evStyle(e)} onClick={() => onSelect(e.id)} title={e.subject}>
                 {e.subject || "(Ohne Titel)"}
               </button>
             ))}
@@ -432,7 +473,7 @@ function TimeGrid({ days, events, selected, onSelect, onNew }: {
                 <button
                   key={p.ev.id}
                   className={`${eventClass(p.ev)} ${selected === p.ev.id ? "sel" : ""}`}
-                  style={{ top: p.top, height: p.height, left: `calc(${(p.col / p.cols) * 100}% + 2px)`, width: `calc(${100 / p.cols}% - 4px)` }}
+                  style={{ ...evStyle(p.ev), top: p.top, height: p.height, left: `calc(${(p.col / p.cols) * 100}% + 2px)`, width: `calc(${100 / p.cols}% - 4px)` }}
                   onClick={(ev) => { ev.stopPropagation(); onSelect(p.ev.id); }}
                   onDoubleClick={(ev) => ev.stopPropagation()}
                   title={`${p.ev.subject}\n${fmtTime(fromSec(p.ev.start))}–${fmtTime(fromSec(p.ev.end))}${p.ev.location ? `\n${p.ev.location}` : ""}`}
@@ -476,7 +517,7 @@ function MonthGrid({ days, month, events, selected, onSelect, onNew, onDay }: {
           <div key={d.getTime()} className={`cal-month-cell ${d.getMonth() !== month ? "other" : ""} ${sameDay(d, today) ? "today" : ""}`} onDoubleClick={() => onNew(d)}>
             <button className="cal-month-dn" onClick={() => onDay(d)}>{d.getDate()}</button>
             {list.slice(0, 3).map((e) => (
-              <button key={e.id} className={`${eventClass(e)} chip ${selected === e.id ? "sel" : ""}`} onClick={() => onSelect(e.id)} title={e.subject}>
+              <button key={e.id} className={`${eventClass(e)} chip ${selected === e.id ? "sel" : ""}`} style={evStyle(e)} onClick={() => onSelect(e.id)} title={e.subject}>
                 {!e.allDay && <span className="cal-chip-time">{fmtTime(fromSec(e.start))}</span>} {e.subject || "(Ohne Titel)"}
               </button>
             ))}
@@ -526,11 +567,15 @@ function EventDetail({ accountId, eventId, onClose, onChanged, onDeleted, onEdit
 
   const remove = async () => {
     if (!d) return;
-    const notify = d.isMeeting && d.isOrganizer && d.required.length + d.optional.length > 0;
+    const notify = d.canInvite && d.isMeeting && d.isOrganizer && d.required.length + d.optional.length > 0;
     const ok = await ask(
       notify
         ? `„${d.subject}“ löschen? Die Teilnehmer erhalten eine Absage.`
-        : `„${d.subject}“ löschen? Der Termin wird in „Gelöschte Elemente“ verschoben.`,
+        : d.deleteSeries
+          ? `„${d.subject}“ ist ein Serientermin. Gelöscht wird die ganze Serie, nicht nur dieses Vorkommen. Fortfahren?`
+          : d.canInvite
+            ? `„${d.subject}“ löschen? Der Termin wird in „Gelöschte Elemente“ verschoben.`
+            : `„${d.subject}“ endgültig löschen?`,
       { title: "Termin löschen", kind: "warning", okLabel: "Löschen", cancelLabel: "Abbrechen" },
     );
     if (!ok) return;
@@ -552,8 +597,8 @@ function EventDetail({ accountId, eventId, onClose, onChanged, onDeleted, onEdit
       ? sameDay(s, e) ? `${fmtDay(s)}, ganztägig` : `${fmtDay(s)} – ${fmtDay(e)}`
       : sameDay(s, e) ? `${fmtDay(s)}, ${fmtTime(s)}–${fmtTime(e)}` : `${fmtDay(s)} ${fmtTime(s)} – ${fmtDay(e)} ${fmtTime(e)}`
     : "";
-  const canEdit = d != null && (!d.isMeeting || d.isOrganizer);
-  const canRespond = d != null && d.isMeeting && !d.isOrganizer && !d.isCancelled;
+  const canEdit = d != null && d.canEdit;
+  const canRespond = d != null && d.canRespond;
 
   return (
     <aside className="cal-detail">
@@ -573,8 +618,9 @@ function EventDetail({ accountId, eventId, onClose, onChanged, onDeleted, onEdit
           <h3>{d.isCancelled && <span className="cal-cancel-tag">Abgesagt</span>} {d.subject || "(Ohne Titel)"}</h3>
           <div className="cal-line"><Clock size={14} /> <span>{when}</span></div>
           {d.isRecurring && (
-            <div className="cal-line"><Repeat size={14} /> <span>Teil einer Serie – Änderungen betreffen nur diesen Termin.</span></div>
+            <div className="cal-line"><Repeat size={14} /> <span>{d.canInvite ? "Teil einer Serie – Änderungen betreffen nur diesen Termin." : "Teil einer Serie – Serien können in Glasmail noch nicht bearbeitet werden."}</span></div>
           )}
+          {!d.canInvite && d.calendarName && <div className="cal-line muted small"><span className="cal-dot" style={evStyle(d)} /> {d.calendarName}</div>}
           {d.location && <div className="cal-line"><MapPin size={14} /> <span>{d.location}</span></div>}
           {d.isMeeting && <div className="cal-line"><User size={14} /> <span>Organisator: {d.organizer || "unbekannt"}</span></div>}
           {d.isMeeting && <div className="cal-line muted"><span className="cal-dot" /> {RESPONSE_LABELS[d.myResponse] ?? d.myResponse}</div>}
@@ -617,13 +663,17 @@ interface EditorState {
   reminder: number | null;
   freeBusy: FreeBusy;
   body: string;
+  calendarId: string | null;
+  version: string | null;
 }
 
-function EventEditor({ accountId, eventId, initial, wasMeeting, onClose, onSaved }: {
+function EventEditor({ accountId, eventId, initial, wasMeeting, canInvite, calendars, onClose, onSaved }: {
   accountId: number;
   eventId: string | null;
   initial: EditorState;
   wasMeeting: boolean;
+  canInvite: boolean;
+  calendars: CalendarInfo[];
   onClose: () => void;
   onSaved: (id: string) => void;
 }) {
@@ -631,7 +681,7 @@ function EventEditor({ accountId, eventId, initial, wasMeeting, onClose, onSaved
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<EditorState>) => setS((x) => ({ ...x, ...p }));
-  const attendees = s.attendees.split(/[;,\s]+/).map((a) => a.trim()).filter(Boolean);
+  const attendees = canInvite ? s.attendees.split(/[;,\s]+/).map((a) => a.trim()).filter(Boolean) : [];
 
   const save = async () => {
     setError(null);
@@ -651,6 +701,8 @@ function EventEditor({ accountId, eventId, initial, wasMeeting, onClose, onSaved
       attendees,
       reminderMinutes: s.reminder,
       freeBusy: s.freeBusy,
+      calendarId: eventId ? null : canInvite ? null : s.calendarId,
+      version: s.version,
     };
     setBusy(true);
     try {
@@ -714,14 +766,28 @@ function EventEditor({ accountId, eventId, initial, wasMeeting, onClose, onSaved
             <label>
               <span>Anzeigen als</span>
               <select value={s.freeBusy} onChange={(e) => set({ freeBusy: e.target.value })}>
-                {Object.entries(FREE_BUSY_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {Object.entries(FREE_BUSY_LABELS)
+                  .filter(([v]) => canInvite || v === "Free" || v === "Busy" || v === "Tentative" || v === s.freeBusy)
+                  .map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
             </label>
           </div>
-          <label className="block-label">
-            <span>Teilnehmer (E-Mail-Adressen, getrennt durch Semikolon)</span>
-            <input value={s.attendees} onChange={(e) => set({ attendees: e.target.value })} spellCheck={false} placeholder="kollegin@firma.de; kollege@firma.de" />
-          </label>
+          {!eventId && !canInvite && calendars.length > 1 && (
+            <label className="block-label">
+              <span>Kalender</span>
+              <select value={s.calendarId ?? ""} onChange={(e) => set({ calendarId: e.target.value })}>
+                {calendars.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+          )}
+          {canInvite ? (
+            <label className="block-label">
+              <span>Teilnehmer (E-Mail-Adressen, getrennt durch Semikolon)</span>
+              <input value={s.attendees} onChange={(e) => set({ attendees: e.target.value })} spellCheck={false} placeholder="kollegin@firma.de; kollege@firma.de" />
+            </label>
+          ) : (
+            <p className="fineprint">Teilnehmer einladen ist für diesen Kalender noch nicht verfügbar (Demnächst).</p>
+          )}
           <label className="block-label">
             <span>Beschreibung</span>
             <textarea value={s.body} onChange={(e) => set({ body: e.target.value })} rows={5} />

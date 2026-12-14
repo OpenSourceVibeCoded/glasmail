@@ -46,6 +46,10 @@ export interface Account {
   authKind: AuthKind;
   /** "imap" (IMAP/SMTP) oder "ews" (Exchange lokal) */
   kind: "imap" | "ews";
+  /** Kalender verfügbar (Exchange oder verbundenes CalDAV) */
+  hasCalendar: boolean;
+  /** Kontakte verfügbar (Exchange oder verbundenes CardDAV) */
+  hasContacts: boolean;
 }
 
 export type FolderRole = "inbox" | "sent" | "drafts" | "trash" | "junk" | "archive" | "all" | "flagged";
@@ -199,8 +203,29 @@ export interface ExchangeInput {
 export type ResponseType = "Organizer" | "Accept" | "Tentative" | "Decline" | "NoResponseReceived" | "Unknown" | string;
 export type FreeBusy = "Free" | "Tentative" | "Busy" | "OOF" | "WorkingElsewhere" | "NoData" | string;
 
+export interface CalendarInfo {
+  id: string;
+  name: string;
+  color: string | null;
+  readOnly: boolean;
+}
+
+export interface DavConnectResult {
+  calendar: boolean;
+  contacts: boolean;
+  calendarError: string | null;
+  contactsError: string | null;
+}
+
 export interface CalendarEvent {
   id: string;
+  calendarId: string;
+  calendarName: string;
+  color: string | null;
+  canEdit: boolean;
+  canRespond: boolean;
+  /** Löschen entfernt die ganze Serie */
+  deleteSeries: boolean;
   subject: string;
   /** Unix-Sekunden */
   start: number;
@@ -222,6 +247,8 @@ export interface CalendarEventDetail extends CalendarEvent {
   optional: EmailAddr[];
   reminderSet: boolean;
   reminderMinutes: number;
+  version: string | null;
+  canInvite: boolean;
 }
 
 export interface EventInput {
@@ -234,6 +261,8 @@ export interface EventInput {
   attendees: string[];
   reminderMinutes: number | null;
   freeBusy: FreeBusy;
+  calendarId: string | null;
+  version: string | null;
 }
 
 export interface ContactSummary {
@@ -273,4 +302,6 @@ export interface ContactDetail extends ContactFields {
   id: string;
   isGroup: boolean;
   source: "mailbox" | "directory";
+  version: string | null;
+  editable: boolean;
 }

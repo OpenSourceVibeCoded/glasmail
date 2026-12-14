@@ -80,7 +80,7 @@ fn parse_https_url(s: &str) -> AppResult<url::Url> {
     Ok(url)
 }
 
-fn map_reqwest(e: reqwest::Error) -> AppError {
+pub(crate) fn map_reqwest(e: reqwest::Error) -> AppError {
     if e.is_timeout() {
         return AppError::Timeout("Der Exchange-Server antwortet nicht.".into());
     }
@@ -390,7 +390,7 @@ pub fn local_timezone_id() -> String {
 
 /// Zuordnung gängiger IANA-Zeitzonen zu Windows-IDs (Auszug aus CLDR windowsZones).
 #[cfg_attr(windows, allow(dead_code))]
-fn windows_zone_for(iana: &str) -> Option<&'static str> {
+pub(crate) fn windows_zone_for(iana: &str) -> Option<&'static str> {
     Some(match iana {
         "Europe/Berlin" | "Europe/Amsterdam" | "Europe/Vienna" | "Europe/Zurich" | "Europe/Rome" | "Europe/Stockholm"
         | "Europe/Oslo" | "Europe/Luxembourg" | "Europe/Monaco" | "Europe/Malta" | "Europe/Vaduz" | "Europe/Busingen" => {

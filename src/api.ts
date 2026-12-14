@@ -9,6 +9,8 @@ import type {
   AttachmentRef,
   CalendarEvent,
   CalendarEventDetail,
+  CalendarInfo,
+  DavConnectResult,
   ContactDetail,
   ContactFields,
   ContactSummary,
@@ -93,6 +95,10 @@ export const api = {
 
   // Exchange (lokaler Server)
   addExchangeAccount: (input: ExchangeInput) => invoke<Account>("add_exchange_account", { input }),
+  listCalendars: (accountId: number) => invoke<CalendarInfo[]>("list_calendars", { accountId }),
+  connectDav: (accountId: number, calendarUrl: string | null, contactsUrl: string | null) =>
+    invoke<DavConnectResult>("connect_dav", { accountId, calendarUrl, contactsUrl }),
+  disconnectDav: (accountId: number) => invoke<void>("disconnect_dav", { accountId }),
   listCalendarEvents: (accountId: number, start: number, end: number) =>
     invoke<CalendarEvent[]>("list_calendar_events", { accountId, start, end }),
   getCalendarEvent: (accountId: number, eventId: string) =>
@@ -105,8 +111,8 @@ export const api = {
     invoke<void>("respond_calendar_event", { accountId, eventId, response }),
   listContacts: (accountId: number) => invoke<ContactSummary[]>("list_contacts", { accountId }),
   getContact: (accountId: number, contactId: string) => invoke<ContactDetail>("get_contact", { accountId, contactId }),
-  saveContact: (accountId: number, contactId: string | null, fields: ContactFields) =>
-    invoke<string>("save_contact", { accountId, contactId, fields }),
+  saveContact: (accountId: number, contactId: string | null, fields: ContactFields, version: string | null = null) =>
+    invoke<string>("save_contact", { accountId, contactId, fields, version }),
   deleteContact: (accountId: number, contactId: string) => invoke<void>("delete_contact", { accountId, contactId }),
   searchDirectory: (accountId: number, query: string) =>
     invoke<ContactSummary[]>("search_directory", { accountId, query }),
