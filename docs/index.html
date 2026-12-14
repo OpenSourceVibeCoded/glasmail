@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Glasmail</title>
-<meta name="claude:search" content="Projektwebseite für Glasmail, einen quelloffenen E-Mail-Client für Windows, macOS und Linux mit Rust-Kern, Tauri-Oberfläche und Glas-Optik. Auf Deutsch und Englisch umschaltbar. Zeigt Screenshots der App, die aktuelle Version mit ihren Neuerungen aus den Releases, Funktionen, Anbieter, Sicherheit, Entwicklungsstand, Tastenkürzel, Download und Kontaktadresse. Landingpage, Produktseite.">
+<meta name="claude:search" content="Projektwebseite für Glasmail, einen quelloffenen E-Mail-Client für Windows, macOS und Linux mit Rust-Kern, Tauri-Oberfläche und Glas-Optik. Auf Deutsch und Englisch umschaltbar. Zeigt Screenshots der App, die aktuelle Version mit ihren Neuerungen aus den Releases, Funktionen, Anbieter, Sicherheit, Entwicklungsstand, geplante Funktionen, Tastenkürzel, Download und Kontaktadresse. Landingpage, Produktseite.">
 <meta name="description" content="Glasmail: quelloffener E-Mail-Client für Windows, macOS und Linux. Rust-Kern, Tauri 2, Glas-Optik.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233f8cff'/%3E%3Cstop offset='1' stop-color='%235b62e6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='url(%23g)'/%3E%3Crect x='14' y='20' width='36' height='24' rx='3' fill='%23f6f8fd'/%3E%3Cpath d='M17 24l15 10 15-10' fill='none' stroke='%23467ae8' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
@@ -151,6 +151,18 @@ td:first-child{font-weight:600}
 #notes summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:4px}
 .note .md ul{margin-top:6px}
 
+/* In Arbeit */
+.wip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:40px}
+.wip>div{padding:22px 22px 24px;border-radius:14px;background:var(--bg2);border:1px solid var(--line)}
+.wip h3{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.wip h3 svg{width:22px;height:22px;color:var(--acc);flex:none}
+.wip p,.ideas p{color:var(--ink2);font-size:15.5px}
+.badge{display:inline-block;font-size:13px;font-weight:600;color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent);padding:4px 12px;border-radius:99px;margin-top:20px}
+.ideas-h{margin-top:clamp(48px,6vw,80px);font-size:clamp(22px,2.4vw,28px)}
+.ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 clamp(28px,4vw,64px);margin-top:20px}
+.ideas>div{padding:18px 0;border-top:1px solid var(--line)}
+.ideas p{margin-top:6px}
+
 /* Tasten */
 .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:0 32px;margin-top:36px}
 .keys div{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
@@ -214,6 +226,7 @@ footer .sp{margin-left:auto}
       <a href="#sicherheit" data-i18n="nav.s">Sicherheit</a>
       <a class="opt" href="#neu" data-i18n="nav.n">Neu</a>
       <a class="opt" href="#stand" data-i18n="nav.st">Stand</a>
+      <a class="opt" href="#geplant" data-i18n="nav.r">Geplant</a>
       <a class="opt" href="#bauen" data-i18n="nav.b">Selbst bauen</a>
       <a href="#download">Download</a>
     </div>
@@ -360,7 +373,19 @@ footer .sp{margin-left:auto}
   </div>
 </section>
 
-<section class="band" id="tasten">
+<section class="band" id="geplant">
+  <div class="in">
+    <h2 data-i18n="r.h2">Woran gerade gearbeitet wird</h2>
+    <p class="lead" data-i18n="r.lead">Diese Funktionen sind in Arbeit und noch in keinem Release enthalten. Wann sie fertig werden, steht noch nicht fest.</p>
+    <span class="badge" data-i18n="r.badge">In Arbeit</span>
+    <div class="wip" id="wip"></div>
+    <h3 class="ideas-h" data-i18n="r.ih">Ideen für später</h3>
+    <p class="lead" style="font-size:15.5px;margin-top:8px" data-i18n="r.il">Damit wurde noch nicht begonnen. Ob und in welcher Form sie kommen, ist offen.</p>
+    <div class="ideas" id="ideas"></div>
+  </div>
+</section>
+
+<section class="band alt" id="tasten">
   <div class="in">
     <h2 data-i18n="k.h2">Mit der Tastatur bedienbar</h2>
     <p class="lead" data-i18n="k.lead">Die wichtigsten Aktionen haben Tastenkürzel. Sie entsprechen denen, die man von Desktop-Mailprogrammen unter Windows kennt.</p>
@@ -368,7 +393,7 @@ footer .sp{margin-left:auto}
   </div>
 </section>
 
-<section class="band alt" id="bauen">
+<section class="band" id="bauen">
   <div class="in split" style="align-items:start">
     <div>
       <h2 data-i18n="b.h2">Selbst bauen</h2>
@@ -443,7 +468,12 @@ const I = {
   img:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
   file:'<path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5"/>',
   log:'<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/>',
-  key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>'
+  key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+  clip:'<path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/>',
+  news:'<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/>',
+  bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'
 };
 const SV = [
 `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="8" y="4" width="24" height="32" rx="3" fill="#3f8cff" opacity=".2"/><rect x="8" y="4" width="24" height="32" rx="3" fill="none" stroke="#3f8cff" stroke-width="2.5"/><path d="M14 11h4M22 11h4M14 18h4M22 18h4M14 25h4M22 25h4" stroke="#5b62e6" stroke-width="2.6" stroke-linecap="round"/><rect x="17" y="29" width="6" height="7" fill="#3f8cff"/></svg>`,
@@ -506,12 +536,27 @@ const EN = {
  "d.win":"<b>Windows</b>The installer isn’t signed. SmartScreen warns on first launch: “More info”, then “Run anyway”.",
  "d.mac":"<b>macOS</b>The app is only ad-hoc signed. Allow it under System Settings › Privacy &amp; Security, or in Terminal with <code>xattr -dr com.apple.quarantine /Applications/Glasmail.app</code>",
  "d.lin":"<b>Linux</b>Credentials are stored in the Secret Service, i.e. GNOME Keyring or KWallet. Without a running keyring service, Glasmail can’t save accounts.",
- "fo.lic":"Free software under the GNU GPL v3.0 or later","fo.c":"Contact:","fo.l":"License"
+ "fo.lic":"Free software under the GNU GPL v3.0 or later","fo.c":"Contact:","fo.l":"License",
+ "nav.r":"Roadmap",
+ "r.h2":"What’s being built right now",
+ "r.lead":"These features are in progress and not part of any release yet. There are no dates yet.",
+ "r.badge":"In progress","r.ih":"Ideas for later",
+ "r.il":"Work on these hasn’t started. Whether and in what form they arrive is still open."
 };
 
 // Listen und Tabellen in beiden Sprachen
 const DATA = {
  de:{
+  wip:[["clock","Später erinnern","Eine Mail verschwindet vorübergehend aus dem Posteingang und taucht zum gewählten Zeitpunkt wieder auf. Für alles, was erst später dran ist."],
+   ["undo","Senden rückgängig machen","Nach dem Klick auf Senden bleiben einige Sekunden Zeit, den Versand noch abzubrechen."],
+   ["clip","Alle Anhänge an einem Ort","Anhänge aus allen Konten gesammelt, nach Dateityp filterbar und mit einem Sprung zur ursprünglichen Mail."],
+   ["news","Absender und Newsletter im Griff","Newsletter gesammelt anzeigen, Absender stummschalten oder blockieren und ihre Mails mit wenigen Klicks sortieren. Enthält eine Mail einen Abmelde-Link, ist er direkt erreichbar."],
+   ["bolt","Eigene Schnellaktionen","Archivieren, Als gelesen markieren, Verschieben oder Löschen direkt an jeder Mail, mit frei wählbaren Aktionen und optionalen Tastenkürzeln."]],
+  ideas:[["Lokale Regeln","„Wenn Absender X, dann in Ordner Y verschieben“, gespeichert und ausgeführt auf dem Gerät."],
+   ["Datenschutzübersicht pro Mail","Externe Bilder, verdächtige Links und erkannte Tracking-Elemente an einem Ort. Ein Teil dieser Schutzfunktionen gibt es schon; die Übersicht macht sie sichtbar."],
+   ["Mehrere Identitäten pro Konto","Beim Schreiben zwischen Absenderadressen und passenden Signaturen wechseln."],
+   ["Suche in natürlicher Sprache","Etwa „die Rechnung von letzter Woche“. Der Suchindex bleibt auf dem Gerät."],
+   ["Schnellzugriff auf wichtige Kontakte","Favoriten markieren und ihre Nachrichten und Anhänge schnell finden."]],
   pil:[["Exchange im Unternehmen","Lokale Exchange-Server von 2013 bis zur Subscription Edition, mit Ordnern, Abgleich und Versand. NTLMv2 funktioniert auch mit Extended Protection."],
    ["Kalender","Tag, Arbeitswoche, Woche und Monat. Termine mit Ort, Erinnerung und Teilnehmern anlegen, Besprechungsanfragen zusagen oder absagen. Vorerst für Exchange-Konten."],
    ["Kontakte","Eigene Kontakte anlegen und bearbeiten, das Firmenadressbuch durchsuchen und direkt eine Mail schreiben. Die Bereichsleiste wechselt mit Strg+1, 2 und 3."],
@@ -556,6 +601,16 @@ const DATA = {
   files:[["Windows 10/11","Empfohlen, ohne Administratorrechte"],["Windows (MSI)","Für Verteilung im Unternehmen"],["macOS 11+","Apple Silicon und Intel"],["Debian, Ubuntu, Mint","sudo apt install ./Glasmail_*_amd64.deb"],["Fedora, openSUSE","sudo dnf install ./Glasmail-*.x86_64.rpm"],["Andere Distributionen","Ausführbar machen und starten"]]
  },
  en:{
+  wip:[["clock","Remind me later","An email leaves the inbox for a while and comes back at the time you choose. For anything you can only deal with later."],
+   ["undo","Undo send","After clicking Send, you have a few seconds to cancel."],
+   ["clip","All attachments in one place","Attachments from all accounts collected in one place, filterable by file type, with a jump to the original email."],
+   ["news","Senders and newsletters under control","See newsletters together, mute or block senders and sort their emails in a few clicks. If an email contains an unsubscribe link, it’s right at hand."],
+   ["bolt","Your own quick actions","Archive, mark as read, move or delete right on each email, with actions you choose and optional keyboard shortcuts."]],
+  ideas:[["Local rules","“If the sender is X, move to folder Y”, stored and run on your device."],
+   ["Privacy overview per email","External images, suspicious links and detected tracking elements in one place. Some of these protections already exist; the overview makes them visible."],
+   ["Several identities per account","Switch between sender addresses and matching signatures while writing."],
+   ["Natural-language search","Such as “the invoice from last week”. The search index stays on your device."],
+   ["Quick access to important contacts","Mark favorites and quickly find their messages and attachments."]],
   pil:[["Exchange at work","On-premises Exchange servers from 2013 to Subscription Edition, with folders, sync and sending. NTLMv2 also works with Extended Protection."],
    ["Calendar","Day, work week, week and month. Create events with location, reminder and attendees, and accept or decline meeting requests. For Exchange accounts for now."],
    ["Contacts","Create and edit your own contacts, search the company directory and write an email straight away. The area bar switches with Ctrl+1, 2 and 3."],
@@ -696,6 +751,8 @@ const renderData = () => {
   $("nOk").textContent=D.ok.length; $("nNo").textContent=D.no.length;
   $("keys").innerHTML = D.keys.map(k=>`<div><span>${k[0]}</span><kbd>${k[1]}</kbd></div>`).join('');
   $("req").innerHTML = D.req.map(r=>`<div><b>${r[0]}</b><span>${r[1]}</span></div>`).join('');
+  $("wip").innerHTML = D.wip.map(w=>`<div><h3>${ic(I[w[0]])}${w[1]}</h3><p>${w[2]}</p></div>`).join('');
+  $("ideas").innerHTML = D.ideas.map(w=>`<div><h3>${w[0]}</h3><p>${w[1]}</p></div>`).join('');
   $("files").innerHTML = D.files.map((f,i)=>`<a href="${R}"><b>${f[0]}</b><code id="fn${i}">${PAT[i]}</code><span>${f[1]}</span></a>`).join('');
   $("cp1").textContent=S[lang].copy; $("cp2").textContent=S[lang].copy;
 };
