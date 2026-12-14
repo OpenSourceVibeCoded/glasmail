@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ask } from "@tauri-apps/plugin-dialog";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   Archive,
+  ArrowLeft,
   FolderInput,
   Forward,
+  LayoutPanelLeft,
   LoaderCircle,
   MailOpen,
   Mail,
@@ -17,7 +20,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { api, errorMessage } from "./api";
+import { api, errorMessage, type ListQuery } from "./api";
 import type {
   Account,
   AppInfo,
@@ -35,6 +38,20 @@ import { SetupWizard } from "./components/SetupWizard";
 import { Selection, Sidebar, ThemePref, folderLabel, sortFolders } from "./components/Sidebar";
 import { Popover } from "./components/Popover";
 import { TitleBar } from "./components/TitleBar";
+import { ViewPanel } from "./components/ViewPanel";
+import {
+  DEFAULT_FOLDER_VIEW,
+  DEFAULT_LAYOUT,
+  FILTER_LABELS,
+  FolderView,
+  LayoutSettings,
+  buildRows,
+  loadDefaultFolderView,
+  loadFolderViews,
+  loadLayout,
+  saveFolderViews,
+  saveLayout,
+} from "./view";
 
 const PAGE = 500;
 
@@ -77,7 +94,14 @@ export default function App() {
   const [theme, setTheme] = useState<ThemePref>(() => (localStorage.getItem("theme") as ThemePref) || "system");
   const [moveOpen, setMoveOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(() => window.innerWidth < 980);
-  const [listWidth, setListWidth] = useState(() => Number(localStorage.getItem("listWidth")) || 380);
+  const [layout, setLayout] = useState<LayoutSettings>(loadLayout);
+  const [defaultView, setDefaultView] = useState<FolderView>(loadDefaultFolderView);
+  const [folderViews, setFolderViews] = useState<Record<string, FolderView>>(loadFolderViews);
+  const [viewOpen, setViewOpen] = useState(false);
+  const [readerOpen, setReaderOpen] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
+  const [expandedThreads, setExpandedThreads] = useState<Set<string>>(() => new Set());
+  const [matchingCount, setMatchingCount] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
 
   // ---------------------------------------------------------------- Hilfen
@@ -95,6 +119,55 @@ export default function App() {
   const currentAccountId = selection?.kind === "folder" ? selection.accountId : accounts?.[0]?.id ?? null;
   const visible = searchResults ?? messages;
   const selectedSummary = visible.find((m) => m.id === selectedId) ?? null;
+
+  // ---------------------------------------------------------------- Ansicht
+  const folderKey = selection?.kind === "folder" ? String(selection.folderId) : null;
+  const folderView = (folderKey && folderViews[folderKey]) || defaultView;
+  const showRecipients = !searchResults && (currentFolder?.role === "sent" || currentFolder?.role === "drafts");
+  const listQuery = useMemo<ListQuery>(
+    () => ({
+      sort: folderView.sort === "from" && showRecipients ? "to" : folderView.sort,
+      descending: folderView.descending,
+      filter: folderView.filter,
+    }),
+    [folderView.sort, folderView.descending, folderView.filter, showRecipients],
+  );
+  const queryRef = useRef(listQuery);
+  queryRef.current = listQuery;
+
+  const rows = useMemo(
+    () =>
+      buildRows(visible, {
+        view: folderView,
+        grouped: folderView.showGroups,
+        showRecipients,
+        collapsedGroups,
+        expandedThreads,
+      }),
+    [visible, folderView, showRecipients, collapsedGroups, expandedThreads],
+  );
+  const navIds = useMemo(() => rows.flatMap((r) => (r.kind === "msg" ? [r.msg.id] : [])), [rows]);
+
+  const updateLayout = useCallback((patch: Partial<LayoutSettings>) => setLayout((l) => ({ ...l, ...patch })), []);
+  const updateView = (patch: Partial<FolderView>) => {
+    const next = { ...folderView, ...patch };
+    if (folderKey) setFolderViews((v) => ({ ...v, [folderKey]: next }));
+    else setDefaultView(next);
+  };
+
+  useEffect(() => {
+    const t = window.setTimeout(() => saveLayout(layout), 300);
+    return () => window.clearTimeout(t);
+  }, [layout]);
+  useEffect(() => saveFolderViews(defaultView, folderViews), [defaultView, folderViews]);
+  useEffect(() => {
+    getCurrentWebview()
+      .setZoom(layout.zoom)
+      .catch(() => undefined);
+  }, [layout.zoom]);
+  useEffect(() => {
+    if (layout.readingPane !== "off") setReaderOpen(false);
+  }, [layout.readingPane]);
 
   // ---------------------------------------------------------------- Darstellung
   useEffect(() => {
@@ -191,21 +264,25 @@ export default function App() {
   const limitRef = useRef(limit);
   limitRef.current = limit;
 
+  const requestRef = useRef(0);
   const loadList = useCallback(async (silent = false) => {
     const sel = selectionRef.current;
     if (sel?.kind !== "folder") return;
+    const req = ++requestRef.current;
     if (!silent) setListLoading(true);
     try {
-      const page = await api.listMessages(sel.folderId, 0, limitRef.current);
-      if (selectionRef.current?.kind === "folder" && selectionRef.current.folderId === sel.folderId) {
+      const page = await api.listMessages(sel.folderId, 0, limitRef.current, queryRef.current);
+      // Nur die jüngste Anfrage übernehmen (Ordner- oder Ansichtswechsel während des Ladens)
+      if (req === requestRef.current) {
         setMessages(page.messages);
         setLocalCount(page.localCount);
+        setMatchingCount(page.matchingCount);
         setListError(null);
       }
     } catch (e) {
-      setListError(errorMessage(e));
+      if (req === requestRef.current) setListError(errorMessage(e));
     } finally {
-      setListLoading(false);
+      if (req === requestRef.current) setListLoading(false);
     }
   }, []);
 
@@ -216,10 +293,23 @@ export default function App() {
     setLimit(PAGE);
     setQuery("");
     setSearchResults(null);
+    setReaderOpen(false);
+    setCollapsedGroups(new Set());
+    setExpandedThreads(new Set());
     if (selection?.kind !== "folder") return;
     void loadList();
     api.syncFolder(selection.folderId).catch((e) => setListError(errorMessage(e)));
   }, [selection, loadList]);
+
+  // Sortierung oder Filter geändert: lokal neu abfragen (kein Serverzugriff nötig)
+  const firstQuery = useRef(true);
+  useEffect(() => {
+    if (firstQuery.current) {
+      firstQuery.current = false;
+      return;
+    }
+    void loadList(true);
+  }, [listQuery, loadList]);
 
   // Ereignisse aus dem Rust-Kern
   useEffect(() => {
@@ -260,12 +350,12 @@ export default function App() {
     }
     const t = window.setTimeout(() => {
       api
-        .searchMessages(q, selection?.kind === "folder" ? selection.accountId : null, null)
+        .searchMessages(q, selection?.kind === "folder" ? selection.accountId : null, null, listQuery)
         .then(setSearchResults)
         .catch((e) => toast(errorMessage(e), "error"));
     }, 250);
     return () => window.clearTimeout(t);
-  }, [query, selection, toast]);
+  }, [query, selection, toast, listQuery]);
 
   // ---------------------------------------------------------------- Aktionen
   const patchMessages = (ids: number[], patch: Partial<MessageSummary>) => {
@@ -275,13 +365,27 @@ export default function App() {
   };
 
   const removeFromList = (ids: number[]) => {
-    const list = visible;
-    const idx = list.findIndex((m) => m.id === selectedId);
-    const remaining = list.filter((m) => !ids.includes(m.id));
+    const idx = navIds.indexOf(selectedId ?? -1);
+    const remaining = navIds.filter((id) => !ids.includes(id));
     const next = remaining[Math.min(Math.max(idx, 0), remaining.length - 1)] ?? null;
     setMessages((l) => l.filter((m) => !ids.includes(m.id)));
     setSearchResults((r) => (r ? r.filter((m) => !ids.includes(m.id)) : r));
-    setSelectedId(next ? next.id : null);
+    setSelectedId(next);
+    if (next == null) setReaderOpen(false);
+  };
+
+  const toggleSet = (setter: typeof setCollapsedGroups, key: string, on?: boolean) =>
+    setter((s) => {
+      const n = new Set(s);
+      const want = on ?? !n.has(key);
+      if (want) n.add(key);
+      else n.delete(key);
+      return n;
+    });
+
+  const openMessage = (id: number) => {
+    setSelectedId(id);
+    if (layout.readingPane === "off") setReaderOpen(true);
   };
 
   const onDetailLoaded = useCallback((d: MessageDetail) => {
@@ -449,6 +553,28 @@ export default function App() {
       }
       return;
     }
+    if (e.key === "Escape" && readerOpen) {
+      e.preventDefault();
+      setReaderOpen(false);
+      return;
+    }
+    if (e.key === "Enter" && selectedId != null && layout.readingPane === "off" && !readerOpen) {
+      e.preventDefault();
+      setReaderOpen(true);
+      return;
+    }
+    if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && !ctrl && selectedId != null && !readerOpen) {
+      const row = rows.find((r) => r.kind === "msg" && r.msg.id === selectedId);
+      if (row?.kind === "msg" && row.threadKey) {
+        e.preventDefault();
+        if (e.key === "ArrowLeft" && row.depth === 1) {
+          const head = rows.find((r) => r.kind === "msg" && r.depth === 0 && r.threadKey === row.threadKey);
+          if (head?.kind === "msg") setSelectedId(head.msg.id);
+        }
+        toggleSet(setExpandedThreads, row.threadKey, e.key === "ArrowRight");
+      }
+      return;
+    }
     if (ctrl && e.shiftKey && key === "r") {
       e.preventDefault();
       void respond("reply_all");
@@ -469,9 +595,9 @@ export default function App() {
       void deleteSelected();
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      const idx = visible.findIndex((m) => m.id === selectedId);
-      const next = e.key === "ArrowDown" ? Math.min(visible.length - 1, idx + 1) : Math.max(0, idx - 1);
-      if (visible[next]) setSelectedId(visible[next].id);
+      const idx = navIds.indexOf(selectedId ?? -1);
+      const next = e.key === "ArrowDown" ? Math.min(navIds.length - 1, idx + 1) : Math.max(0, idx - 1);
+      if (navIds[next] != null) setSelectedId(navIds[next]);
     } else if (ctrl && (key === "p" || key === "s" || key === "g")) {
       e.preventDefault(); // Browser-Funktionen, die in einer Desktop-App nichts bewirken sollen
     }
@@ -483,20 +609,31 @@ export default function App() {
   }, []);
 
   // ---------------------------------------------------------------- Splitter
-  const startDrag = (e: React.PointerEvent) => {
-    const startX = e.clientX;
-    const startW = listWidth;
-    const move = (ev: PointerEvent) => setListWidth(Math.min(620, Math.max(280, startW + ev.clientX - startX)));
+  const drag = (e: React.PointerEvent, apply: (dx: number, dy: number) => void) => {
+    e.preventDefault();
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    document.body.classList.add("dragging");
+    const move = (ev: PointerEvent) => apply(ev.clientX - x0, ev.clientY - y0);
     const up = () => {
+      document.body.classList.remove("dragging");
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      setListWidth((w) => {
-        localStorage.setItem("listWidth", String(w));
-        return w;
-      });
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+  };
+  const startListDrag = (e: React.PointerEvent) => {
+    const { listWidth: w0, listHeight: h0 } = layout;
+    drag(e, (dx, dy) =>
+      layout.readingPane === "bottom"
+        ? updateLayout({ listHeight: Math.min(window.innerHeight - 220, Math.max(120, h0 + dy)) })
+        : updateLayout({ listWidth: Math.min(Math.max(620, window.innerWidth * 0.6), Math.max(280, w0 + dx)) }),
+    );
+  };
+  const startSidebarDrag = (e: React.PointerEvent) => {
+    const w0 = layout.sidebarWidth;
+    drag(e, (dx) => updateLayout({ sidebarWidth: Math.min(420, Math.max(180, w0 + dx)) }));
   };
 
   // ---------------------------------------------------------------- Darstellung
@@ -518,9 +655,28 @@ export default function App() {
       ? `${accountName(currentFolder.accountId)} · ${currentFolder.unread > 0 ? `${currentFolder.unread} ungelesen · ` : ""}${currentFolder.total} insgesamt`
       : undefined;
   const syncError = currentAccountId != null ? syncErrors[currentAccountId] : null;
+  const filtered = !searchResults && folderView.filter !== "all";
+  const folderName = (folderId: number) => {
+    for (const list of Object.values(folders)) {
+      const f = list.find((x) => x.id === folderId);
+      if (f) return folderLabel(f);
+    }
+    return "";
+  };
+  const pane = layout.readingPane;
+  const soloReader = pane === "off" && readerOpen && selectedId != null;
+  const readingPane = (
+    <ReadingPane messageId={selectedId} onLoaded={onDetailLoaded} onOpenLink={openLink} onToast={toast} />
+  );
 
   return (
-    <div className={`app ${sidebarHidden ? "sidebar-hidden" : ""}`}>
+    <div
+      className={`app ${sidebarHidden ? "sidebar-hidden" : ""}`}
+      data-density={layout.density}
+      data-preview={layout.previewLines}
+      data-labels={layout.toolbarLabels ? "on" : "off"}
+      style={{ ["--sidebar-w" as string]: `${layout.sidebarWidth}px`, ["--preview-lines" as string]: layout.previewLines }}
+    >
       <TitleBar customControls={info.platform === "windows"}>
         <button className="tb-btn" onClick={() => setSidebarHidden((h) => !h)} title="Seitenleiste ein-/ausblenden">
           <PanelLeft size={16} />
@@ -576,6 +732,9 @@ export default function App() {
           onRemoveAccount={removeAccount}
           onTheme={setTheme}
         />
+      )}
+      {!sidebarHidden && (
+        <div className="splitter sidebar-splitter" onPointerDown={startSidebarDrag} role="separator" aria-orientation="vertical" />
       )}
 
       <main className="main">
@@ -640,6 +799,40 @@ export default function App() {
               <span>{selectedSummary?.seen === false ? "Gelesen" : "Ungelesen"}</span>
             </button>
           </div>
+          <div className="commandbar-spacer" />
+          <div className="account-menu-anchor">
+            <button className={`tool-btn ${viewOpen ? "pressed" : ""}`} onClick={() => setViewOpen(true)} title="Ansicht anpassen">
+              <LayoutPanelLeft size={17} />
+              <span>Ansicht</span>
+            </button>
+            <Popover open={viewOpen} onClose={() => setViewOpen(false)} align="right" className="view-popover">
+              <ViewPanel
+                layout={layout}
+                view={folderView}
+                folderLabel={currentFolder ? folderLabel(currentFolder) : null}
+                hasOverride={folderKey != null && folderKey in folderViews}
+                onLayout={updateLayout}
+                onView={updateView}
+                onApplyToAll={() => {
+                  setDefaultView(folderView);
+                  setFolderViews({});
+                  toast("Ansicht für alle Ordner übernommen.");
+                }}
+                onResetFolder={() =>
+                  setFolderViews((v) => {
+                    const n = { ...v };
+                    if (folderKey) delete n[folderKey];
+                    return n;
+                  })
+                }
+                onResetAll={() => {
+                  setLayout({ ...DEFAULT_LAYOUT });
+                  setDefaultView({ ...DEFAULT_FOLDER_VIEW });
+                  setFolderViews({});
+                }}
+              />
+            </Popover>
+          </div>
         </header>
 
         {syncError && (
@@ -653,46 +846,81 @@ export default function App() {
           </div>
         )}
 
-        <div className="panes">
-          {selection?.kind === "drafts" ? (
-            <div style={{ width: listWidth }} className="list-wrap">
-              <DraftList drafts={drafts} onOpen={(d) => openComposer(d)} />
+        <div className={`panes pane-${pane}`}>
+          {soloReader ? (
+            <div className="reader-solo">
+              <div className="reader-back">
+                <button className="ghost-btn" onClick={() => setReaderOpen(false)} title="Zurück zur Liste (Esc)">
+                  <ArrowLeft size={15} /> Zurück zur Liste
+                </button>
+              </div>
+              {readingPane}
             </div>
           ) : (
-            <div style={{ width: listWidth }} className="list-wrap">
-              <MessageList
-                title={listTitle}
-                subtitle={listSubtitle}
-                messages={visible}
-                selectedId={selectedId}
-                loading={listLoading}
-                error={listError}
-                searchActive={searchResults !== null}
-                canLoadOlder={currentFolder != null && localCount < currentFolder.total}
-                loadingOlder={loadingOlder}
-                syncing={currentAccountId != null && Boolean(syncing[currentAccountId])}
-                onSelect={(m) => setSelectedId(m.id)}
-                onLoadOlder={loadOlder}
-                onRetry={() => {
-                  setListError(null);
-                  if (selection?.kind === "folder") api.syncFolder(selection.folderId).catch((e) => setListError(errorMessage(e)));
-                  void loadList();
-                }}
-              />
-            </div>
+            <>
+              <div
+                className="list-wrap"
+                style={pane === "right" ? { width: layout.listWidth } : pane === "bottom" ? { height: layout.listHeight } : undefined}
+              >
+                {selection?.kind === "drafts" ? (
+                  <DraftList drafts={drafts} onOpen={(d) => openComposer(d)} />
+                ) : (
+                  <MessageList
+                    title={listTitle}
+                    subtitle={listSubtitle}
+                    rows={rows}
+                    messageCount={visible.length}
+                    selectedId={selectedId}
+                    loading={listLoading}
+                    error={listError}
+                    searchActive={searchResults !== null}
+                    canLoadOlder={currentFolder != null && localCount < currentFolder.total}
+                    loadingOlder={loadingOlder}
+                    syncing={currentAccountId != null && Boolean(syncing[currentAccountId])}
+                    layout={layout}
+                    view={folderView}
+                    showRecipients={showRecipients}
+                    folderName={folderName}
+                    onSelect={(m) => setSelectedId(m.id)}
+                    onOpen={(m) => openMessage(m.id)}
+                    onToggleGroup={(k) => toggleSet(setCollapsedGroups, k)}
+                    onToggleThread={(k) => toggleSet(setExpandedThreads, k)}
+                    onView={updateView}
+                    onColWidth={(id, w) => updateLayout({ colWidths: { ...layout.colWidths, [id]: w } })}
+                    onLoadOlder={loadOlder}
+                    onRetry={() => {
+                      setListError(null);
+                      if (selection?.kind === "folder") api.syncFolder(selection.folderId).catch((e) => setListError(errorMessage(e)));
+                      void loadList();
+                    }}
+                  />
+                )}
+              </div>
+              {pane !== "off" && (
+                <div
+                  className={`splitter ${pane === "bottom" ? "horizontal" : ""}`}
+                  onPointerDown={startListDrag}
+                  role="separator"
+                  aria-orientation={pane === "bottom" ? "horizontal" : "vertical"}
+                />
+              )}
+              {pane !== "off" && readingPane}
+            </>
           )}
-          <div className="splitter" onPointerDown={startDrag} role="separator" aria-orientation="vertical" />
-          <ReadingPane messageId={selectedId} onLoaded={onDetailLoaded} onOpenLink={openLink} onToast={toast} />
         </div>
 
+        {layout.showStatusbar && (
         <footer className="statusbar">
           {selection?.kind === "drafts" ? (
             <span>{drafts.length} lokale Entwürfe</span>
           ) : (
             <>
               <span>
-                {visible.length} {visible.length === 1 ? "Nachricht" : "Nachrichten"}
-                {searchResults ? " gefunden" : currentFolder && localCount < currentFolder.total ? ` geladen von ${currentFolder.total}` : ""}
+                {filtered
+                  ? `${matchingCount} von ${localCount} geladenen Nachrichten · Filter: ${FILTER_LABELS[folderView.filter]}`
+                  : `${visible.length} ${visible.length === 1 ? "Nachricht" : "Nachrichten"}${
+                      searchResults ? " gefunden" : currentFolder && localCount < currentFolder.total ? ` geladen von ${currentFolder.total}` : ""
+                    }`}
               </span>
               {currentFolder && currentFolder.unread > 0 && !searchResults && <span>{currentFolder.unread} ungelesen</span>}
               {selectedSummary && <span>1 ausgewählt</span>}
@@ -701,6 +929,7 @@ export default function App() {
           <span className="statusbar-spacer" />
           <span>{anySyncing ? "Synchronisiere …" : accounts.length ? "Aktuell" : ""}</span>
         </footer>
+        )}
       </main>
       </div>
 

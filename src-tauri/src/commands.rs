@@ -377,18 +377,29 @@ pub async fn sync_folder(app: AppHandle, folder_id: i64, older: Option<bool>) ->
 #[serde(rename_all = "camelCase")]
 pub struct MessagePage {
     messages: Vec<MessageSummary>,
+    /// Alle lokal vorhandenen Nachrichten des Ordners.
     local_count: i64,
+    /// Davon passend zum Filter.
+    matching_count: i64,
 }
 
 #[tauri::command]
-pub async fn list_messages(state: State<'_, AppState>, folder_id: i64, offset: u32, limit: u32) -> AppResult<MessagePage> {
-    let limit = limit.clamp(1, 1000);
+pub async fn list_messages(
+    state: State<'_, AppState>,
+    folder_id: i64,
+    offset: u32,
+    limit: u32,
+    view: Option<db::ListQuery>,
+) -> AppResult<MessagePage> {
+    let limit = limit.clamp(1, 5000);
+    let q = view.unwrap_or_default();
     state
         .db
         .call(move |c| {
             Ok(MessagePage {
-                messages: db::list_messages(c, folder_id, offset, limit)?,
+                messages: db::list_messages(c, folder_id, &q, offset, limit)?,
                 local_count: db::count_messages(c, folder_id)?,
+                matching_count: db::count_matching(c, folder_id, &q)?,
             })
         })
         .await
@@ -400,13 +411,15 @@ pub async fn search_messages(
     query: String,
     account_id: Option<i64>,
     folder_id: Option<i64>,
+    view: Option<db::ListQuery>,
 ) -> AppResult<Vec<MessageSummary>> {
     let q = query.trim().to_string();
     if q.is_empty() {
         return Ok(vec![]);
     }
     ensure_len(&q, 200, "Der Suchbegriff")?;
-    state.db.call(move |c| db::search_messages(c, &q, account_id, folder_id, 300)).await
+    let view = view.unwrap_or_default();
+    state.db.call(move |c| db::search_messages(c, &q, account_id, folder_id, &view, 300)).await
 }
 
 #[derive(Serialize)]

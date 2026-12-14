@@ -46,7 +46,7 @@ ammonia = "4"
 oauth2 = "5"
 
 # Speicherung
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.32", features = ["bundled", "functions"] }
 
 # Sicherer Speicher für Zugangsdaten – pro Plattform das native Backend.
 # Ohne Backend-Feature fiele keyring auf einen nicht dauerhaften Testspeicher zurück.

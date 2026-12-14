@@ -17,6 +17,14 @@ import type {
   RenderedHtml,
   SendResult,
 } from "./types";
+import type { ListFilter, SortKey } from "./view";
+
+/** Sortierung und Filter für die lokale Nachrichtenabfrage im Rust-Kern. */
+export interface ListQuery {
+  sort: SortKey;
+  descending: boolean;
+  filter: ListFilter;
+}
 
 export function errorMessage(e: unknown): string {
   if (e && typeof e === "object" && "message" in e) {
@@ -51,10 +59,10 @@ export const api = {
   syncAccount: (accountId: number) => invoke<void>("sync_account", { accountId }),
   syncFolder: (folderId: number, older = false) => invoke<void>("sync_folder", { folderId, older }),
 
-  listMessages: (folderId: number, offset: number, limit: number) =>
-    invoke<MessagePage>("list_messages", { folderId, offset, limit }),
-  searchMessages: (query: string, accountId: number | null, folderId: number | null) =>
-    invoke<MessageSummary[]>("search_messages", { query, accountId, folderId }),
+  listMessages: (folderId: number, offset: number, limit: number, view: ListQuery) =>
+    invoke<MessagePage>("list_messages", { folderId, offset, limit, view }),
+  searchMessages: (query: string, accountId: number | null, folderId: number | null, view: ListQuery) =>
+    invoke<MessageSummary[]>("search_messages", { query, accountId, folderId, view }),
   getMessage: (messageId: number) => invoke<MessageDetail>("get_message", { messageId }),
   renderHtml: (messageId: number, allowRemote: boolean) =>
     invoke<RenderedHtml>("render_message_html", { messageId, allowRemote }),

@@ -23,6 +23,7 @@ impl Db {
         let conn = Connection::open(path)?;
         conn.busy_timeout(Duration::from_secs(5))?;
         conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA synchronous=NORMAL;")?;
+        register_functions(&conn)?;
         migrate(&conn)?;
         Ok(Self { conn: Arc::new(Mutex::new(conn)) })
     }
@@ -31,6 +32,7 @@ impl Db {
     pub fn open_in_memory() -> AppResult<Self> {
         let conn = Connection::open_in_memory()?;
         conn.execute_batch("PRAGMA foreign_keys=ON;")?;
+        register_functions(&conn)?;
         migrate(&conn)?;
         Ok(Self { conn: Arc::new(Mutex::new(conn)) })
     }
@@ -131,6 +133,22 @@ CREATE TABLE drafts (
     updated_at      INTEGER NOT NULL
 );
 "#;
+
+/// SQL-Hilfsfunktion `norm_subject(text)`: Betreff ohne Antwort-/Weiterleitungspräfixe,
+/// damit „AW: Angebot“ beim Sortieren neben „Angebot“ steht.
+fn register_functions(conn: &Connection) -> AppResult<()> {
+    use rusqlite::functions::FunctionFlags;
+    conn.create_scalar_function(
+        "norm_subject",
+        1,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |ctx| {
+            let s: Option<String> = ctx.get(0)?;
+            Ok(crate::util::normalize_subject(s.as_deref().unwrap_or("")).to_lowercase())
+        },
+    )?;
+    Ok(())
+}
 
 fn migrate(conn: &Connection) -> AppResult<()> {
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
@@ -435,16 +453,31 @@ pub struct MessageSummary {
     pub folder_id: i64,
     pub from_name: String,
     pub from_addr: String,
+    /// Empfänger (An) als Anzeigetext, z. B. für den Gesendet-Ordner.
+    pub to_display: String,
     pub subject: String,
     pub preview: String,
     pub date: i64,
+    pub size: i64,
     pub seen: bool,
     pub flagged: bool,
     pub answered: bool,
     pub has_attachments: bool,
+    /// Kopfzeilen für die Unterhaltungsansicht (Message-ID, In-Reply-To, References).
+    pub message_id: Option<String>,
+    pub in_reply_to: Option<String>,
+    pub references: Option<String>,
 }
 
-const SUMMARY_COLS: &str = "id, account_id, folder_id, from_name, from_addr, subject, preview, date, seen, flagged, answered, has_attachments";
+const SUMMARY_COLS: &str = "id, account_id, folder_id, from_name, from_addr, subject, preview, date, seen, flagged, answered, has_attachments, to_json, size, message_id_hdr, in_reply_to, references_hdr";
+
+fn to_display(json: &str) -> String {
+    let list: Vec<EmailAddr> = serde_json::from_str(json).unwrap_or_default();
+    list.iter()
+        .map(|a| if a.name.trim().is_empty() { a.address.clone() } else { a.name.clone() })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
 
 fn summary_from_row(r: &Row) -> rusqlite::Result<MessageSummary> {
     Ok(MessageSummary {
@@ -460,7 +493,74 @@ fn summary_from_row(r: &Row) -> rusqlite::Result<MessageSummary> {
         flagged: r.get::<_, i64>(9)? != 0,
         answered: r.get::<_, i64>(10)? != 0,
         has_attachments: r.get::<_, i64>(11)? != 0,
+        to_display: to_display(&r.get::<_, String>(12)?),
+        size: r.get(13)?,
+        message_id: r.get(14)?,
+        in_reply_to: r.get(15)?,
+        references: r.get(16)?,
     })
+}
+
+/// Sortierfeld der Nachrichtenliste. Nur diese festen Werte werden in SQL übersetzt.
+#[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum SortKey {
+    #[default]
+    Date,
+    From,
+    To,
+    Subject,
+    Size,
+    Flagged,
+    Attachments,
+    Unread,
+}
+
+/// Filter der Nachrichtenliste.
+#[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ListFilter {
+    #[default]
+    All,
+    Unread,
+    Flagged,
+    Attachments,
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ListQuery {
+    pub sort: SortKey,
+    pub descending: bool,
+    pub filter: ListFilter,
+}
+
+impl ListQuery {
+    fn order_by(&self) -> String {
+        let key = match self.sort {
+            SortKey::Date => "date",
+            SortKey::From => "coalesce(nullif(trim(from_name), ''), from_addr) COLLATE NOCASE",
+            SortKey::To => {
+                "coalesce(nullif(trim(json_extract(to_json, '$[0].name')), ''), json_extract(to_json, '$[0].address'), '') COLLATE NOCASE"
+            }
+            SortKey::Subject => "norm_subject(subject)",
+            SortKey::Size => "size",
+            SortKey::Flagged => "flagged",
+            SortKey::Attachments => "has_attachments",
+            SortKey::Unread => "(1 - seen)",
+        };
+        let dir = if self.descending { "DESC" } else { "ASC" };
+        format!("{key} {dir}, date DESC, id DESC")
+    }
+
+    fn filter_sql(&self) -> &'static str {
+        match self.filter {
+            ListFilter::All => "1",
+            ListFilter::Unread => "seen = 0",
+            ListFilter::Flagged => "flagged = 1",
+            ListFilter::Attachments => "has_attachments = 1",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -591,9 +691,17 @@ pub fn store_bodies(c: &mut Connection, folder_id: i64, bodies: &[BodyUpdate]) -
     Ok(())
 }
 
-pub fn list_messages(c: &Connection, folder_id: i64, offset: u32, limit: u32) -> AppResult<Vec<MessageSummary>> {
+pub fn list_messages(
+    c: &Connection,
+    folder_id: i64,
+    q: &ListQuery,
+    offset: u32,
+    limit: u32,
+) -> AppResult<Vec<MessageSummary>> {
     let sql = format!(
-        "SELECT {SUMMARY_COLS} FROM messages WHERE folder_id = ?1 ORDER BY date DESC, uid DESC LIMIT ?2 OFFSET ?3"
+        "SELECT {SUMMARY_COLS} FROM messages WHERE folder_id = ?1 AND {} ORDER BY {} LIMIT ?2 OFFSET ?3",
+        q.filter_sql(),
+        q.order_by()
     );
     let mut stmt = c.prepare(&sql)?;
     let rows = stmt.query_map(params![folder_id, limit as i64, offset as i64], summary_from_row)?;
@@ -602,6 +710,12 @@ pub fn list_messages(c: &Connection, folder_id: i64, offset: u32, limit: u32) ->
 
 pub fn count_messages(c: &Connection, folder_id: i64) -> AppResult<i64> {
     Ok(c.query_row("SELECT COUNT(*) FROM messages WHERE folder_id = ?1", [folder_id], |r| r.get(0))?)
+}
+
+/// Anzahl der lokal vorhandenen Nachrichten eines Ordners, auf die der Filter passt.
+pub fn count_matching(c: &Connection, folder_id: i64, q: &ListQuery) -> AppResult<i64> {
+    let sql = format!("SELECT COUNT(*) FROM messages WHERE folder_id = ?1 AND {}", q.filter_sql());
+    Ok(c.query_row(&sql, [folder_id], |r| r.get(0))?)
 }
 
 fn escape_like(s: &str) -> String {
@@ -614,6 +728,7 @@ pub fn search_messages(
     query: &str,
     account_id: Option<i64>,
     folder_id: Option<i64>,
+    q: &ListQuery,
     limit: u32,
 ) -> AppResult<Vec<MessageSummary>> {
     let pattern = format!("%{}%", escape_like(query.trim()));
@@ -623,7 +738,10 @@ pub fn search_messages(
            AND (from_name LIKE ?1 ESCAPE '\\' OR from_addr LIKE ?1 ESCAPE '\\'
                 OR subject LIKE ?1 ESCAPE '\\' OR preview LIKE ?1 ESCAPE '\\'
                 OR body_text LIKE ?1 ESCAPE '\\')
-         ORDER BY date DESC LIMIT ?4"
+           AND {}
+         ORDER BY {} LIMIT ?4",
+        q.filter_sql(),
+        q.order_by()
     );
     let mut stmt = c.prepare(&sql)?;
     let rows = stmt.query_map(params![pattern, account_id, folder_id, limit as i64], summary_from_row)?;
@@ -862,12 +980,71 @@ mod tests {
             insert_messages(c, a2, f2, &[msg(1)])?;
             assert_eq!(count_messages(c, f1)?, 2);
             assert_eq!(count_messages(c, f2)?, 1);
-            assert_eq!(search_messages(c, "100%", Some(a1), None, 10)?.len(), 2);
-            assert_eq!(search_messages(c, "rechnung", None, None, 10)?.len(), 3);
+            let all = ListQuery::default();
+            assert_eq!(search_messages(c, "100%", Some(a1), None, &all, 10)?.len(), 2);
+            assert_eq!(search_messages(c, "rechnung", None, None, &all, 10)?.len(), 3);
 
             delete_account(c, a1)?;
             assert_eq!(count_messages(c, f1)?, 0, "Kaskadierendes Löschen");
             assert_eq!(count_messages(c, f2)?, 1);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn sort_and_filter() {
+        let db = Db::open_in_memory().unwrap();
+        db.call(|c| {
+            let a = insert_account(c, &sample_account())?;
+            let inbox = RemoteFolder {
+                name: "INBOX".into(),
+                display_name: "INBOX".into(),
+                delimiter: Some("/".into()),
+                role: None,
+                selectable: true,
+            };
+            replace_folders(c, a, &[inbox])?;
+            let f = list_folders(c, a)?[0].id;
+            let msg = |uid: u32, from: &str, subject: &str, size: u32, seen: bool, flagged: bool| NewMessage {
+                uid,
+                message_id: None,
+                in_reply_to: None,
+                references: None,
+                from: EmailAddr { name: from.into(), address: format!("{from}@x.de") },
+                to: vec![EmailAddr { name: String::new(), address: "ich@x.de".into() }],
+                cc: vec![],
+                subject: subject.into(),
+                date: uid as i64,
+                size,
+                flags: Flags { seen, flagged, ..Flags::default() },
+                has_attachments: uid == 2,
+            };
+            insert_messages(
+                c,
+                a,
+                f,
+                &[
+                    msg(1, "bert", "AW: Zebra", 500, true, false),
+                    msg(2, "Anna", "Apfel", 100, false, true),
+                    msg(3, "carl", "Mango", 900, false, false),
+                ],
+            )?;
+            let ids = |q: ListQuery| -> AppResult<Vec<String>> {
+                Ok(list_messages(c, f, &q, 0, 10)?.into_iter().map(|m| m.from_name).collect())
+            };
+            let q = |sort, descending, filter| ListQuery { sort, descending, filter };
+            assert_eq!(ids(q(SortKey::Date, true, ListFilter::All))?, ["carl", "Anna", "bert"]);
+            assert_eq!(ids(q(SortKey::From, false, ListFilter::All))?, ["Anna", "bert", "carl"]);
+            assert_eq!(ids(q(SortKey::Subject, false, ListFilter::All))?, ["Anna", "carl", "bert"], "AW: wird ignoriert");
+            assert_eq!(ids(q(SortKey::Size, true, ListFilter::All))?, ["carl", "bert", "Anna"]);
+            assert_eq!(ids(q(SortKey::Date, true, ListFilter::Unread))?, ["carl", "Anna"]);
+            assert_eq!(ids(q(SortKey::Date, true, ListFilter::Flagged))?, ["Anna"]);
+            assert_eq!(ids(q(SortKey::Date, true, ListFilter::Attachments))?, ["Anna"]);
+            assert_eq!(count_matching(c, f, &q(SortKey::Date, true, ListFilter::Unread))?, 2);
+            let first = &list_messages(c, f, &ListQuery::default(), 0, 1)?[0];
+            assert_eq!(first.to_display, "ich@x.de");
             Ok(())
         })
         .await

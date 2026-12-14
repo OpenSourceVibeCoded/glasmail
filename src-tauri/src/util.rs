@@ -194,6 +194,24 @@ pub fn escape_html(s: &str) -> String {
     out
 }
 
+/// Entfernt Antwort- und Weiterleitungspräfixe („Re:“, „AW:“, „WG:“, „Fwd:“, „Re[2]:“ …)
+/// am Anfang eines Betreffs, auch mehrfach hintereinander.
+pub fn normalize_subject(subject: &str) -> &str {
+    const PREFIXES: [&str; 13] = ["re", "aw", "antw", "wg", "fw", "fwd", "sv", "vs", "tr", "rif", "r", "res", "enc"];
+    let mut s = subject.trim_start();
+    loop {
+        let Some(colon) = s.find(':') else { return s };
+        let head = &s[..colon];
+        // „Re[2]“ oder „Re(2)“ → „Re“
+        let word = head.split(['[', '(']).next().unwrap_or("").trim();
+        let rest_ok = head[word.len()..].trim().chars().all(|c| c.is_ascii_digit() || "[]() ".contains(c));
+        if word.is_empty() || !rest_ok || !PREFIXES.iter().any(|p| p.eq_ignore_ascii_case(word)) {
+            return s;
+        }
+        s = s[colon + 1..].trim_start();
+    }
+}
+
 /// Erzeugt eine kurze, einzeilige Vorschau aus Nachrichtentext.
 pub fn make_preview(text: &str, max_chars: usize) -> String {
     let mut out = String::new();
@@ -228,6 +246,15 @@ pub fn make_preview(text: &str, max_chars: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn subject_prefixes() {
+        assert_eq!(normalize_subject("AW: WG: Re[2]: Angebot"), "Angebot");
+        assert_eq!(normalize_subject("Fwd:Re: Termin"), "Termin");
+        assert_eq!(normalize_subject("Rechnung: März"), "Rechnung: März");
+        assert_eq!(normalize_subject("Re"), "Re");
+        assert_eq!(normalize_subject("  Wichtig"), "Wichtig");
+    }
 
     #[test]
     fn utf7_decoding() {
