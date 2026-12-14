@@ -223,7 +223,7 @@ footer .sp{margin-left:auto}
         Quellcode auf GitHub
       </a>
     </div>
-    <p class="meta"><span id="ver">Version 0.1.1</span> · frühe Version · GPL-3.0 · kostenlos</p>
+    <p class="meta"><span id="ver">Version 0.2.0</span> · frühe Version · GPL-3.0 · kostenlos</p>
     <div class="os"><span>Windows 10 und 11</span><span>macOS 11+ (Universal)</span><span>Linux: deb, rpm, AppImage</span></div>
 
   </div>
@@ -232,7 +232,7 @@ footer .sp{margin-left:auto}
 <section class="band" id="funktionen">
   <div class="in">
     <h2>Ein Mailprogramm, wie man es kennt</h2>
-    <p class="lead">Glasmail ruft E-Mails per IMAP ab und versendet sie per SMTP. Mehrere Konten laufen nebeneinander. Die Nachrichten liegen in einer lokalen SQLite-Datenbank, Passwörter im Schlüsselspeicher des Systems.</p>
+    <p class="lead">Glasmail ruft E-Mails per IMAP ab und versendet sie per SMTP; lokale Exchange-Server bindet es über EWS an, mit Kalender und Kontakten. Mehrere Konten laufen nebeneinander. Die Nachrichten liegen in einer lokalen SQLite-Datenbank, Passwörter im Schlüsselspeicher des Systems.</p>
     <div class="pillars" id="pillars"></div>
   </div>
 </section>
@@ -256,7 +256,7 @@ footer .sp{margin-left:auto}
 
 <section class="band" id="anbieter">
   <div class="in">
-    <h2>Gmail, GMX, iCloud oder ein eigener Server</h2>
+    <h2>Gmail, GMX, iCloud, Exchange oder ein eigener Server</h2>
     <p class="lead">Der Einrichtungsassistent erkennt den Anbieter an der Domain und prüft IMAP und SMTP samt Anmeldung, bevor das Konto gespeichert wird. Für andere Anbieter lassen sich die Server von Hand eintragen.</p>
     <div class="tbl scroll">
       <table class="stack">
@@ -279,7 +279,7 @@ footer .sp{margin-left:auto}
 <section class="band" id="stand">
   <div class="in">
     <h2>Was Glasmail kann und was noch fehlt</h2>
-    <p class="lead">Glasmail ist ein frühes Projekt. Die Liste beschreibt den Stand von Version 0.1.1.</p>
+    <p class="lead">Glasmail ist ein frühes Projekt. Die Liste beschreibt den Stand von Version 0.2.0.</p>
     <div class="st-wrap">
       <div class="st"><div class="st-head okc"><strong id="nOk"></strong><span>Bereiche implementiert</span></div><ul id="ok"></ul></div>
       <div class="st"><div class="st-head noc"><strong id="nNo"></strong><span>noch nicht implementiert</span></div><ul id="no"></ul></div>
@@ -398,7 +398,7 @@ const pil=[
 $("pillars").innerHTML = pil.map(p=>`<div>${p[0]}<h3>${p[1]}</h3><p>${p[2]}</p></div>`).join('');
 
 // Module
-const mods=[["imap.rs","IMAP-Client, eine Sitzung pro Konto"],["smtp.rs","Versand und Aufbau der MIME-Nachricht"],["oauth.rs","Google OAuth 2.0 mit PKCE"],["sanitize.rs","HTML-Bereinigung mit ammonia"],["secrets.rs","Zugriff auf den Schlüsselspeicher"],["sync.rs","Abgleich und Ereignisse an die Oberfläche"]];
+const mods=[["imap.rs","IMAP-Client, eine Sitzung pro Konto"],["smtp.rs","Versand und Aufbau der MIME-Nachricht"],["oauth.rs","Google OAuth 2.0 mit PKCE"],["sanitize.rs","HTML-Bereinigung mit ammonia"],["secrets.rs","Zugriff auf den Schlüsselspeicher"],["sync.rs","Abgleich und Ereignisse an die Oberfläche"],["ews/","Exchange-Webdienste: E-Mail, Kalender, Kontakte"],["ntlm.rs","NTLMv2-Anmeldung mit Kanalbindung"]];
 $("mods").innerHTML = mods.map(m=>`<div><code>${m[0]}</code><span>${m[1]}</span></div>`).join('');
 
 // Anbieter
@@ -407,6 +407,7 @@ const prov=[
  ["GMX (.de/.net/.at/.ch)","imap.gmx.net:993 SSL/TLS","mail.gmx.net:587 STARTTLS","Passwort; „POP3/IMAP Abruf“ im Postfach aktivieren"],
  ["GMX (.com)","imap.gmx.com:993 SSL/TLS","mail.gmx.com:587 STARTTLS","Passwort"],
  ["iCloud Mail","imap.mail.me.com:993 SSL/TLS","smtp.mail.me.com:587 STARTTLS","App-spezifisches Passwort"],
+ ["Exchange (lokaler Server)","EWS über HTTPS","EWS über HTTPS","NTLMv2 oder Basic; Server per Autodiscover oder von Hand"],
  ["Andere","manuell","manuell","Passwort (PLAIN/LOGIN), nur über TLS oder STARTTLS"]
 ];
 $("prov").innerHTML = prov.map(r=>`<tr>${r.map((c,i)=>`<td>${i===1||i===2?`<code>${c}</code>`:c}</td>`).join('')}</tr>`).join('');
@@ -431,14 +432,20 @@ const ok=[
  ["Entwürfe","nur lokal, kein Abgleich mit dem Server"],
  ["Suche nach Absender, Betreff und Inhalt","nur in bereits geladenen Nachrichten"],
  ["Anhänge ansehen, speichern und anhängen",""],
- ["Gmail per OAuth oder App-Passwort, GMX, iCloud","live nur bis zur Anmeldung getestet, Gmail-Abruf unter Windows erprobt"]
+ ["Gmail per OAuth oder App-Passwort, GMX, iCloud","live nur bis zur Anmeldung getestet, Gmail-Abruf unter Windows erprobt"],
+ ["Exchange (lokaler Server) über EWS","E-Mail, Kalender und Kontakte; unter Windows mit einem On-Premises-Server getestet"],
+ ["Kalender und Kontakte","nur für Exchange-Konten, live geladen"],
+ ["Anpassbare Ansichten","Lesebereich, Spalten, Sortierung, Filter, Gruppen und Unterhaltungen"]
 ];
 const no=[
  ["POP3","bewusst nicht, denn ohne Ordner auf dem Server gibt es keinen sauberen Abgleich"],
  ["HTML-Editor","gesendet wird Nur-Text"],
  ["IMAP IDLE (Push)","stattdessen Abgleich alle fünf Minuten und mit F5/F9"],
  ["Mehrfachauswahl in der Liste",""],
- ["Kontakte, Kalender, Regeln, Signaturen",""],
+ ["Kalender und Kontakte für IMAP-Konten","CalDAV/CardDAV: Demnächst"],
+ ["Microsoft 365 / Outlook.com","Microsoft Graph: Demnächst"],
+ ["Exchange mit reiner Kerberos-Anmeldung",""],
+ ["Regeln, Signaturen",""],
  ["Code-Signatur der Installer","SmartScreen und macOS warnen beim ersten Start"]
 ];
 const li = a => a.map(x=>`<li>${x[0]}${x[1]?`<small>${x[1]}</small>`:''}</li>`).join('');
@@ -446,7 +453,7 @@ $("ok").innerHTML=li(ok); $("no").innerHTML=li(no);
 $("nOk").textContent=ok.length; $("nNo").textContent=no.length;
 
 // Tasten
-const keys=[["Neue E-Mail","Strg+N"],["Antworten","Strg+R"],["Allen antworten","Strg+Umschalt+R"],["Weiterleiten","Strg+F"],["Als gelesen markieren","Strg+Q"],["Als ungelesen markieren","Strg+U"],["Löschen","Entf"],["Vorherige / nächste","↑ / ↓"],["Suche","Strg+E"],["Senden/Empfangen","F5 / F9"],["Senden (Verfassen)","Strg+Eingabe"],["Entwurf speichern","Strg+S"]];
+const keys=[["E-Mail / Kalender / Kontakte","Strg+1 / 2 / 3"],["Neue E-Mail","Strg+N"],["Antworten","Strg+R"],["Allen antworten","Strg+Umschalt+R"],["Weiterleiten","Strg+F"],["Als gelesen markieren","Strg+Q"],["Als ungelesen markieren","Strg+U"],["Löschen","Entf"],["Vorherige / nächste","↑ / ↓"],["Suche","Strg+E"],["Senden/Empfangen","F5 / F9"],["Senden (Verfassen)","Strg+Eingabe"],["Entwurf speichern","Strg+S"]];
 $("keys").innerHTML = keys.map(k=>`<div><span>${k[0]}</span><kbd>${k[1]}</kbd></div>`).join('');
 
 // Voraussetzungen
