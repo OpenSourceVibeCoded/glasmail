@@ -155,7 +155,7 @@ export function ReadingPane({
   return (
     <section className="reader-pane surface" aria-label="Lesebereich">
       {loading && !detail && (
-        <div className="state-box">
+        <div className="state-box delayed">
           <LoaderCircle size={22} className="spin" />
           <p>Nachricht wird geladen…</p>
         </div>
@@ -167,7 +167,7 @@ export function ReadingPane({
         </div>
       )}
       {detail && (
-        <article className="reader-scroll">
+        <article key={detail.id} className="reader-scroll enter">
           <h2 className="reader-subject">{detail.subject || "(Kein Betreff)"}</h2>
           <div className="reader-head">
             <Avatar name={detail.from.name} address={detail.from.address} size={42} />

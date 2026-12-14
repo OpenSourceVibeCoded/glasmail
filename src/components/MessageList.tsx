@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Archive,
   ArrowDown,
@@ -74,6 +74,8 @@ interface Props {
   onQuickAction?: (m: MessageSummary, action: QuickAction) => void;
   /** In „Zurückgestellt“ holt „Später erinnern“ die Nachricht zurück. */
   snoozeUndoes?: boolean;
+  /** Zeilen, die gerade entfernt werden (klappen animiert zu) */
+  leavingIds?: ReadonlySet<number>;
   /** Leerer Zustand mit eigenem Text (z. B. für „Zurückgestellt“) */
   emptyText?: string;
   /** Deutung der Suchanfrage durch die lokale, regelbasierte Suche */
@@ -152,6 +154,19 @@ export function MessageList(p: Props) {
   const [filterOpen, setFilterOpen] = useState(false);
   const [ctx, setCtx] = useState<{ x: number; y: number; m: MessageSummary } | null>(null);
   const closeCtx = useCallback(() => setCtx(null), []);
+
+  // Zu entfernende Zeilen: aktuelle Höhe festhalten, dann per CSS auf 0 zuklappen lassen
+  useLayoutEffect(() => {
+    const root = listRef.current;
+    if (!root || !p.leavingIds?.size) return;
+    for (const id of p.leavingIds) {
+      const el = root.querySelector<HTMLElement>(`.message-row[data-id="${id}"]`);
+      if (!el || el.hasAttribute("data-leaving")) continue;
+      el.style.height = `${el.offsetHeight}px`;
+      void el.offsetHeight; // Layout erzwingen, damit der Übergang bei dieser Höhe startet
+      el.setAttribute("data-leaving", "");
+    }
+  }, [p.leavingIds]);
 
   useEffect(() => {
     if (p.selectedId == null) return;
