@@ -418,14 +418,17 @@ pub async fn search_messages(
     account_id: Option<i64>,
     folder_id: Option<i64>,
     view: Option<db::ListQuery>,
-) -> AppResult<Vec<MessageSummary>> {
+) -> AppResult<crate::nlsearch::SearchResult> {
     let q = query.trim().to_string();
     if q.is_empty() {
-        return Ok(vec![]);
+        return Ok(crate::nlsearch::SearchResult { messages: vec![], interpretation: vec![] });
     }
     ensure_len(&q, 200, "Der Suchbegriff")?;
     let view = view.unwrap_or_default();
-    state.db.call(move |c| db::search_messages(c, &q, account_id, folder_id, &view, 300)).await
+    let spec = crate::nlsearch::parse(&q, chrono::Local::now());
+    let interpretation = spec.chips.clone();
+    let messages = state.db.call(move |c| db::smart_search(c, &spec, account_id, folder_id, &view, 300)).await?;
+    Ok(crate::nlsearch::SearchResult { messages, interpretation })
 }
 
 #[derive(Serialize)]
@@ -445,6 +448,8 @@ pub struct MessageDetail {
     text: Option<String>,
     has_html: bool,
     attachments: Vec<AttachmentInfo>,
+    /// Abmeldeziele aus List-Unsubscribe (nur https: und mailto:)
+    unsubscribe: Vec<String>,
 }
 
 #[tauri::command]
@@ -468,6 +473,7 @@ pub async fn get_message(app: AppHandle, state: State<'_, AppState>, message_id:
         text: body.text,
         has_html: body.html.is_some(),
         attachments: body.attachments,
+        unsubscribe: mime::list_headers(&raw).unsubscribe.map(|u| mime::unsubscribe_targets(&u)).unwrap_or_default(),
     })
 }
 
@@ -538,6 +544,38 @@ pub async fn set_seen(app: AppHandle, state: State<'_, AppState>, message_ids: V
                 db::adjust_unread_after_change(c, folder_id, delta)
             })
             .await?;
+        emit_changed(&app, account.id, Some(folder_id));
+    }
+    Ok(())
+}
+
+/// Markierung (Fähnchen/Stern) setzen oder entfernen.
+#[tauri::command]
+pub async fn set_flagged(app: AppHandle, state: State<'_, AppState>, message_ids: Vec<i64>, flagged: bool) -> AppResult<()> {
+    for (folder_id, msgs) in group_by_folder(&state, message_ids).await? {
+        let folder = sync::folder(&state, folder_id).await?;
+        let account = sync::account(&state, folder.account_id).await?;
+        let changed: Vec<&db::MessageRow> = msgs.iter().filter(|m| m.flagged != flagged).collect();
+        if changed.is_empty() {
+            continue;
+        }
+        let uids: Vec<u32> = changed.iter().map(|m| m.uid).collect();
+        let ids: Vec<i64> = changed.iter().map(|m| m.id).collect();
+        if account.kind == db::AccountKind::Ews {
+            let remote: Vec<String> = changed.iter().filter_map(|m| m.remote_id.clone()).collect();
+            let c = state.ews.client(&account).await?;
+            ews::mail::set_flag(&c, &remote, flagged).await?;
+        } else {
+            let mut guard = sync::checkout(&state, &account).await?;
+            let res = async {
+                let c = sync::conn(&mut guard)?;
+                c.ensure_selected(&folder.name).await?;
+                c.store_flag(&uids, flagged, "\\Flagged").await
+            }
+            .await;
+            sync::drop_on_err(&mut guard, res)?;
+        }
+        state.db.call(move |c| db::set_flagged_local(c, &ids, flagged)).await?;
         emit_changed(&app, account.id, Some(folder_id));
     }
     Ok(())
@@ -648,8 +686,15 @@ async fn move_or_delete(
 
 /// Speichert einen Anhang über den Windows-„Speichern unter“-Dialog.
 #[tauri::command]
-pub async fn save_attachment(app: AppHandle, message_id: i64, index: usize) -> AppResult<Option<String>> {
+pub async fn save_attachment(
+    app: AppHandle,
+    message_id: i64,
+    index: usize,
+    filename: Option<String>,
+) -> AppResult<Option<String>> {
     let raw = sync::load_raw(&app, message_id).await?;
+    // Aus dem Anhangsverzeichnis kommt zusätzlich der Name; der Index kann dort von der MIME-Reihenfolge abweichen.
+    let index = mime::find_attachment(&raw, index, filename.as_deref()).ok_or_else(|| AppError::NotFound("Anhang".into()))?;
     let (name, bytes) = mime::attachment_bytes(&raw, index).ok_or_else(|| AppError::NotFound("Anhang".into()))?;
     let safe_name = sanitize_filename(&name);
 
@@ -925,9 +970,20 @@ pub async fn send_message(app: AppHandle, state: State<'_, AppState>, draft: Dra
         attachments.push(a);
     }
 
+    // Absender: gewählte Identität des Kontos oder die Hauptadresse
+    let (from_name, from_addr) = match draft.identity_id {
+        Some(iid) => {
+            let ident = state.db.call(move |c| crate::store::get_identity(c, iid)).await?;
+            if ident.account_id != account.id {
+                return Err(AppError::Validation("Die Absenderidentität gehört zu einem anderen Konto.".into()));
+            }
+            (ident.name, ident.email)
+        }
+        None => (account.display_name.clone(), account.email.clone()),
+    };
     let from = Mailbox::new(
-        Some(account.display_name.clone()).filter(|n| !n.is_empty()),
-        account.email.parse().map_err(|_| AppError::Validation("Ungültige Absenderadresse.".into()))?,
+        Some(from_name).filter(|n| !n.is_empty()),
+        from_addr.parse().map_err(|_| AppError::Validation("Ungültige Absenderadresse.".into()))?,
     );
     let msg = smtp::build_message(Outgoing {
         from,

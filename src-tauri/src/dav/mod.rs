@@ -66,7 +66,7 @@ impl Kind {
 
 /// Registrierbare Domain (Näherung): die letzten zwei Labels, bei Länderdomains mit
 /// zweistufiger Endung (co.uk, com.au …) die letzten drei.
-fn site_of(host: &str) -> String {
+pub fn site_of(host: &str) -> String {
     let labels: Vec<&str> = host.trim_end_matches('.').split('.').collect();
     let n = labels.len();
     if n <= 2 {

@@ -13,23 +13,33 @@
 //! - `pim`        gemeinsame Kalender-/Kontakttypen für EWS und DAV
 //! - `xml`        kleiner XML-Baum für EWS- und WebDAV-Antworten
 //! - `commands`   validierte Tauri-Kommandos für die Oberfläche
+//! - `store`/`features` lokale Komfortfunktionen (Später erinnern, Anhänge, Newsletter, Regeln,
+//!   Identitäten, Favoriten) mit ihren Kommandos
+//! - `rules`      lokale Regeln und Wiedervorlage zurückgestellter Nachrichten
+//! - `privacy`    Datenschutzübersicht pro Nachricht (lokale Heuristiken)
+//! - `nlsearch`   Suche mit Alltagssprache (regelbasiert, lokal)
 
 mod commands;
 mod dav;
 mod db;
 mod error;
 mod ews;
+mod features;
 mod imap;
 #[cfg(test)]
 mod live_tests;
 mod mime;
+mod nlsearch;
 mod ntlm;
 mod oauth;
 mod pim;
+mod privacy;
 mod providers;
+mod rules;
 mod sanitize;
 mod secrets;
 mod smtp;
+mod store;
 mod sync;
 mod xml;
 mod util;
@@ -92,6 +102,7 @@ pub fn run() {
             let backdrop = apply_window_effects(app);
             app.manage(sync::AppState::new(database, oauth, backdrop));
             sync::spawn_periodic_sync(app.handle().clone());
+            rules::spawn_snooze_watch(app.handle().clone());
             log::info!("Glasmail gestartet (Fensterhintergrund: {backdrop})");
             Ok(())
         })
@@ -116,6 +127,7 @@ pub fn run() {
             commands::get_message,
             commands::render_message_html,
             commands::set_seen,
+            commands::set_flagged,
             commands::move_messages,
             commands::delete_messages,
             commands::save_attachment,
@@ -141,6 +153,25 @@ pub fn run() {
             commands::search_directory,
             commands::connect_dav,
             commands::disconnect_dav,
+            features::snooze_messages,
+            features::list_snoozed,
+            features::local_counts,
+            features::list_attachments,
+            features::list_newsletters,
+            features::set_sender_state,
+            features::sender_bulk_action,
+            features::list_rules,
+            features::add_rule,
+            features::set_rule_enabled,
+            features::delete_rule,
+            features::apply_rules_now,
+            features::list_identities,
+            features::save_identity,
+            features::delete_identity,
+            features::list_favorites,
+            features::set_favorite,
+            features::messages_for_address,
+            features::privacy_report,
         ])
         .run(tauri::generate_context!())
         .expect("Glasmail konnte nicht gestartet werden");

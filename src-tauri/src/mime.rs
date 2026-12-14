@@ -68,6 +68,60 @@ pub struct HeaderInfo {
     pub in_reply_to: Option<String>,
     pub references: Option<String>,
     pub multipart_mixed: bool,
+    pub list: ListHeaders,
+}
+
+/// Newsletter-Kopfzeilen (RFC 2369/2919): Abmeldeadressen und Listenkennung.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ListHeaders {
+    pub unsubscribe: Option<String>,
+    pub list_id: Option<String>,
+}
+
+/// Kopfbereich (bis zur ersten Leerzeile) entfaltet als Liste (Name in Kleinbuchstaben, Wert).
+pub fn raw_headers(raw: &[u8]) -> Vec<(String, String)> {
+    let end = raw
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .or_else(|| raw.windows(2).position(|w| w == b"\n\n"))
+        .unwrap_or(raw.len().min(256 * 1024));
+    let text = String::from_utf8_lossy(&raw[..end.min(raw.len())]);
+    let mut out: Vec<(String, String)> = Vec::new();
+    for line in text.lines() {
+        if line.starts_with(' ') || line.starts_with('\t') {
+            if let Some(last) = out.last_mut() {
+                last.1.push(' ');
+                last.1.push_str(line.trim());
+            }
+        } else if let Some((name, value)) = line.split_once(':') {
+            out.push((name.trim().to_ascii_lowercase(), value.trim().to_string()));
+        }
+    }
+    out
+}
+
+pub fn list_headers(raw: &[u8]) -> ListHeaders {
+    let h = raw_headers(raw);
+    let get = |n: &str| {
+        h.iter()
+            .find(|(k, _)| k == n)
+            .map(|(_, v)| v.chars().filter(|c| !c.is_control()).take(2000).collect::<String>())
+            .filter(|v| !v.is_empty())
+    };
+    ListHeaders { unsubscribe: get("list-unsubscribe"), list_id: get("list-id") }
+}
+
+/// Abmeldeziele aus List-Unsubscribe: nur https- und mailto-Adressen.
+pub fn unsubscribe_targets(value: &str) -> Vec<String> {
+    value
+        .split(',')
+        .filter_map(|p| {
+            let p = p.trim();
+            let inner = p.strip_prefix('<').and_then(|x| x.strip_suffix('>')).unwrap_or(p).trim();
+            let lower = inner.to_ascii_lowercase();
+            (lower.starts_with("https://") || lower.starts_with("mailto:")).then(|| inner.to_string())
+        })
+        .collect()
 }
 
 pub fn parse_headers(header_bytes: &[u8]) -> HeaderInfo {
@@ -93,6 +147,7 @@ pub fn parse_headers(header_bytes: &[u8]) -> HeaderInfo {
                     Some(refs.iter().map(|s| angle(s)).collect::<Vec<_>>().join(" "))
                 },
                 multipart_mixed,
+                list: list_headers(header_bytes),
             }
         }
         None => HeaderInfo {
@@ -105,6 +160,7 @@ pub fn parse_headers(header_bytes: &[u8]) -> HeaderInfo {
             in_reply_to: None,
             references: None,
             multipart_mixed,
+            list: list_headers(header_bytes),
         },
     }
 }
@@ -208,8 +264,15 @@ pub fn attachment_bytes(raw: &[u8], index: usize) -> Option<(String, Vec<u8>)> {
     Some((attachment_display_name(part, index), part.contents().to_vec()))
 }
 
-/// Volltext und Vorschau für Suche und Nachrichtenliste.
-pub fn text_and_preview(raw: &[u8]) -> (String, String, bool) {
+/// Alles, was nach dem Laden einer Nachricht lokal gespeichert wird.
+pub struct BodyIndex {
+    pub text: String,
+    pub preview: String,
+    pub attachments: Vec<AttachmentInfo>,
+    pub list: ListHeaders,
+}
+
+pub fn body_index(raw: &[u8]) -> BodyIndex {
     let body = parse_body(raw);
     let text = body
         .text
@@ -217,7 +280,28 @@ pub fn text_and_preview(raw: &[u8]) -> (String, String, bool) {
         .or_else(|| body.html.as_deref().map(html_to_rough_text))
         .unwrap_or_default();
     let preview = make_preview(&text, 220);
-    (text, preview, !body.attachments.is_empty())
+    BodyIndex { text, preview, attachments: body.attachments, list: list_headers(raw) }
+}
+
+/// Index eines Anhangs: bevorzugt `index`, wenn der Name passt, sonst der erste gleichnamige.
+pub fn find_attachment(raw: &[u8], index: usize, filename: Option<&str>) -> Option<usize> {
+    let list = parse_body(raw).attachments;
+    let Some(name) = filename else {
+        return list.iter().any(|a| a.index == index).then_some(index);
+    };
+    list.iter()
+        .find(|a| a.index == index && a.filename == name)
+        .or_else(|| list.iter().find(|a| a.filename == name))
+        .map(|a| a.index)
+}
+
+/// Kodierte Wörter (RFC 2047) in einem Kopfzeilenwert auflösen.
+pub fn decode_header_value(v: &str) -> String {
+    if !v.contains("=?") {
+        return v.to_string();
+    }
+    let fake = format!("Subject: {v}\r\n\r\n");
+    parse(fake.as_bytes()).and_then(|m| m.subject().map(str::to_string)).unwrap_or_else(|| v.to_string())
 }
 
 fn html_to_rough_text(html: &str) -> String {
@@ -269,6 +353,7 @@ JVBERi0xLjQK\r\n\
         assert_eq!(h.to.len(), 2);
         assert_eq!(h.message_id.as_deref(), Some("<abc@example.org>"));
         assert!(h.multipart_mixed);
+        assert_eq!(h.list, ListHeaders::default());
 
         let b = parse_body(SAMPLE.as_bytes());
         assert!(b.text.unwrap().contains("wie geht es"));
@@ -277,5 +362,16 @@ JVBERi0xLjQK\r\n\
         let (name, bytes) = attachment_bytes(SAMPLE.as_bytes(), 0).unwrap();
         assert_eq!(name, "rechnung.pdf");
         assert!(bytes.starts_with(b"%PDF"));
+    }
+
+    #[test]
+    fn newsletter_headers() {
+        let raw = b"From: news@example.com\r\nList-Unsubscribe: <mailto:off@example.com?subject=x>,\r\n <https://example.com/u?id=1>\r\nList-Id: Neues <news.example.com>\r\nSubject: Hi\r\n\r\nBody\r\nList-Id: nicht im Kopf\r\n";
+        let l = list_headers(raw);
+        assert_eq!(l.list_id.as_deref(), Some("Neues <news.example.com>"));
+        let t = unsubscribe_targets(l.unsubscribe.as_deref().unwrap());
+        assert_eq!(t, vec!["mailto:off@example.com?subject=x".to_string(), "https://example.com/u?id=1".to_string()]);
+        assert!(unsubscribe_targets("<http://example.com/x>, <javascript:alert(1)>").is_empty());
+        assert_eq!(decode_header_value("=?UTF-8?Q?Gr=C3=BC=C3=9Fe.pdf?="), "Grüße.pdf");
     }
 }

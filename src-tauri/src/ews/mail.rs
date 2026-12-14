@@ -218,6 +218,24 @@ pub async fn set_read(c: &EwsClient, ids: &[String], read: bool) -> AppResult<()
     ensure_all_ok(&c.call(&body).await?)
 }
 
+/// Setzt oder entfernt die Nachverfolgungsmarkierung (item:Flag, ab Exchange 2013).
+pub async fn set_flag(c: &EwsClient, ids: &[String], flagged: bool) -> AppResult<()> {
+    let status = if flagged { "Flagged" } else { "NotFlagged" };
+    let changes: String = ids
+        .iter()
+        .map(|id| {
+            format!(
+                r#"<t:ItemChange><t:ItemId Id="{}"/><t:Updates><t:SetItemField><t:FieldURI FieldURI="item:Flag"/><t:Message><t:Flag><t:FlagStatus>{status}</t:FlagStatus></t:Flag></t:Message></t:SetItemField></t:Updates></t:ItemChange>"#,
+                xml::esc(id)
+            )
+        })
+        .collect();
+    let body = format!(
+        r#"<m:UpdateItem MessageDisposition="SaveOnly" ConflictResolution="AlwaysOverwrite"><m:ItemChanges>{changes}</m:ItemChanges></m:UpdateItem>"#
+    );
+    ensure_all_ok(&c.call(&body).await?)
+}
+
 /// Markiert eine Nachricht als beantwortet (wie Outlook: PR_LAST_VERB_EXECUTED / PR_ICON_INDEX).
 pub async fn mark_answered(c: &EwsClient, id: &str) -> AppResult<()> {
     let prop = |tag: &str, value: i32| {
