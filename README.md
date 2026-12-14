@@ -6,13 +6,14 @@ Email client for Windows 10 and 11, macOS and Linux. The mail, account and stora
 
 Website: <https://opensourcevibecoded.github.io/glasmail/>
 
-> **Status: version 0.3.0 (pre-release).** According to the [release notes](https://github.com/OpenSourceVibeCoded/glasmail/releases), the following has been tested:
+> **Status: version 0.3.1 (pre-release).** According to the [release notes](https://github.com/OpenSourceVibeCoded/glasmail/releases), the following has been tested:
 > - Exchange (on-premises server) on Windows, successfully against an on-premises server; NTLM sign-in additionally against the official test values from the specification (MS-NLMP)
 > - fetching email with a Gmail account on Windows
 > - GMX and iCloud only up to sign-in so far: connection, TLS or STARTTLS with certificate validation, and correct detection of a rejected sign-in for IMAP and SMTP
 > - building and starting the app, and the unit tests (MIME parsing, HTML sanitizing, file names, SQLite separation, message building, NTLM etc.)
 > - CalDAV/CardDAV (new in 0.3.0) against a local Radicale server, not yet against iCloud or GMX
 > - the local convenience features (new in 0.3.0) only with sample data and automated tests, not yet against real mailboxes
+> - creating folders, the right-click menu and instant deleting (new in 0.3.1) only with sample data and automated tests, not yet against real mail servers
 >
 > macOS and Linux are built with GitHub Actions but have not been tested by hand on those systems yet.
 >
@@ -34,7 +35,7 @@ macOS and Linux are built with GitHub Actions but have not been tested by hand o
 
 1. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
 2. Update `.github/release-notes.md`.
-3. Push a tag: `git tag v0.3.0 && git push origin v0.3.0`
+3. Push a tag: `git tag v0.3.1 && git push origin v0.3.1`
 
 The workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) does the rest:
 
@@ -95,8 +96,8 @@ cargo clippy --all-targets -- -D warnings           # lints
 | Connection (IMAP + SMTP incl. TLS and sign-in) is checked **before** saving | implemented |
 | Multiple accounts | implemented |
 | Folders (Inbox, Sent, Drafts, Archive, Spam, Trash) via SPECIAL-USE, otherwise via common names | implemented |
-| Creating folders and subfolders on the server (IMAP CREATE, then SUBSCRIBE), from the account menu or by right-clicking a folder | implemented on `main`, so far only tested with sample data, not against real mail servers. Renaming and deleting folders is not implemented. |
-| Right-click menu on messages: open, read/unread, flag, snooze, archive, move, delete (the same actions as the hover buttons) | implemented on `main` |
+| Creating folders and subfolders on the server (IMAP CREATE, then SUBSCRIBE), from the account menu or by right-clicking a folder | implemented since 0.3.1, so far only tested with sample data, not against real mail servers. Renaming and deleting folders is not implemented. |
+| Right-click menu on messages: open, read/unread, flag, snooze, archive, move, delete (the same actions as the hover buttons) | implemented since 0.3.1 |
 | Message list with sender, subject, preview, date, unread, attachment and replied indicators | implemented |
 | Sync: newest 300 messages per folder, loading older ones, flag sync, detection of deleted messages, UIDVALIDITY | implemented |
 | Read/unread, move, archive, delete (to Trash, or permanently after confirmation) | implemented |

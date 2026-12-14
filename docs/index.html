@@ -266,7 +266,7 @@ footer .sp{margin-left:auto}
         <span data-i18n="h.src">Quellcode auf GitHub</span>
       </a>
     </div>
-    <p class="meta"><span id="ver">Version 0.3.0</span> · <span data-i18n="h.meta">frühe Version · GPL-3.0 · kostenlos</span></p>
+    <p class="meta"><span id="ver">Version 0.3.1</span> · <span data-i18n="h.meta">frühe Version · GPL-3.0 · kostenlos</span></p>
     <div class="os"><span data-i18n="h.os1">Windows 10 und 11</span><span>macOS 11+ (Universal)</span><span>Linux: deb, rpm, AppImage</span></div>
     <figure class="shot">
       <img src="img/hauptfenster.png" data-i18n-alt="a.main" width="1302" height="822" alt="Glasmail unter Windows im dunklen Modus: links die Bereichsleiste mit E-Mail, Kalender, Kontakten und Anhängen, die Ordner zweier Konten, Favoriten sowie Zurückgestellt und Newsletter &amp; Regeln; in der Mitte der Posteingang mit Schnellaktionen an einer Nachricht; rechts eine geöffnete Mail mit PDF-Anhang und Tabelle.">
@@ -365,7 +365,7 @@ footer .sp{margin-left:auto}
 <section class="band alt" id="stand">
   <div class="in">
     <h2 data-i18n="st.h2">Was Glasmail kann und was noch fehlt</h2>
-    <p class="lead" data-i18n="st.lead">Glasmail ist ein frühes Projekt. Die Liste beschreibt den Stand von Version 0.3.0.</p>
+    <p class="lead" data-i18n="st.lead">Glasmail ist ein frühes Projekt. Die Liste beschreibt den Stand von Version 0.3.1.</p>
     <div class="st-wrap">
       <div class="st"><div class="st-head okc"><strong id="nOk"></strong><span data-i18n="st.ok">Bereiche implementiert</span></div><ul id="ok"></ul></div>
       <div class="st"><div class="st-head noc"><strong id="nNo"></strong><span data-i18n="st.no">noch nicht implementiert</span></div><ul id="no"></ul></div>
@@ -373,7 +373,7 @@ footer .sp{margin-left:auto}
     <div class="note">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18v.01"/></svg>
       <div id="test" data-i18n="test">
-        <p><b>Teststand:</b> Exchange wurde unter Windows mit einem lokalen Server erfolgreich getestet, die NTLM-Anmeldung zusätzlich gegen die Testwerte der Spezifikation. CalDAV/CardDAV wurde gegen einen lokalen Radicale-Server getestet, noch nicht gegen iCloud oder GMX. Die Komfortfunktionen aus 0.3.0 sind mit Beispieldaten und automatischen Tests geprüft, noch nicht mit echten Postfächern. Unter Windows wurde der E-Mail-Abruf mit Gmail erprobt; GMX und iCloud sind bisher nur bis zur Anmeldung getestet. Die Versionen für macOS und Linux sind auf diesen Systemen noch nicht von Hand getestet.</p>
+        <p><b>Teststand:</b> Exchange wurde unter Windows mit einem lokalen Server erfolgreich getestet, die NTLM-Anmeldung zusätzlich gegen die Testwerte der Spezifikation. CalDAV/CardDAV wurde gegen einen lokalen Radicale-Server getestet, noch nicht gegen iCloud oder GMX. Die Komfortfunktionen aus 0.3.0 sowie Ordner anlegen und das Rechtsklickmenü aus 0.3.1 sind mit Beispieldaten und automatischen Tests geprüft, noch nicht mit echten Postfächern. Unter Windows wurde der E-Mail-Abruf mit Gmail erprobt; GMX und iCloud sind bisher nur bis zur Anmeldung getestet. Die Versionen für macOS und Linux sind auf diesen Systemen noch nicht von Hand getestet.</p>
         <p>Probleme bitte als <a href="https://github.com/OpenSourceVibeCoded/glasmail/issues">Issue auf GitHub</a> melden.</p>
       </div>
     </div>
@@ -536,9 +536,9 @@ const EN = {
  "s.h2":"Emails are read, not executed",
  "s.lead":"Untrusted HTML emails are sanitized and shown in a sandbox. Glasmail loads external images only when you click. Connections are always encrypted, and the logs contain no addresses and no content.",
  "st.h2":"What Glasmail can do and what’s still missing",
- "st.lead":"Glasmail is an early project. The list describes version 0.3.0.",
+ "st.lead":"Glasmail is an early project. The list describes version 0.3.1.",
  "st.ok":"areas implemented","st.no":"not implemented yet",
- "test":"<p><b>Test status:</b> Exchange was tested successfully on Windows with an on-premises server, and NTLM sign-in was also checked against the test values from the specification. CalDAV/CardDAV was tested against a local Radicale server, not yet against iCloud or GMX. The convenience features from 0.3.0 have been checked with sample data and automated tests, not yet with real mailboxes. On Windows, fetching email was tried with Gmail; GMX and iCloud have only been tested up to sign-in so far. The macOS and Linux builds have not been tested by hand on those systems yet.</p><p>Please report problems as an <a href=\"https://github.com/OpenSourceVibeCoded/glasmail/issues\">issue on GitHub</a>.</p>",
+ "test":"<p><b>Test status:</b> Exchange was tested successfully on Windows with an on-premises server, and NTLM sign-in was also checked against the test values from the specification. CalDAV/CardDAV was tested against a local Radicale server, not yet against iCloud or GMX. The convenience features from 0.3.0 and folder creation and the right-click menu from 0.3.1 have been checked with sample data and automated tests, not yet with real mailboxes. On Windows, fetching email was tried with Gmail; GMX and iCloud have only been tested up to sign-in so far. The macOS and Linux builds have not been tested by hand on those systems yet.</p><p>Please report problems as an <a href=\"https://github.com/OpenSourceVibeCoded/glasmail/issues\">issue on GitHub</a>.</p>",
  "n.h2":"What’s new in Glasmail",
  "n.lead":"The new features come straight from the release notes. All details and older downloads are on the <a href=\"https://github.com/OpenSourceVibeCoded/glasmail/releases\">releases page on GitHub</a>.",
  "k.h2":"Keyboard friendly",
@@ -607,7 +607,8 @@ const DATA = {
    ["log","Logs ohne Inhalte","Protokolliert werden Kontonummern, Fehlerarten und Ereignisse, aber keine Adressen, Inhalte oder Tokens. Die Oberfläche darf außer den eigenen Kommandos nur Bestätigungsdialoge zeigen."]],
   ok:[["Einrichtungsassistent mit Prüfung vor dem Speichern","Anbietererkennung über die Domain, manuelle Konfiguration von IMAP und SMTP"],
    ["Mehrere Konten, Ordner über SPECIAL-USE",""],
-   ["Lesen, Verschieben, Archivieren, Löschen","Endgültiges Löschen erst nach Rückfrage"],
+   ["Lesen, Verschieben, Archivieren, Löschen","Sofort in der Oberfläche, der Server folgt im Hintergrund; schlägt er fehl, kehrt die Nachricht zurück. Endgültiges Löschen erst nach Rückfrage. Alle Aktionen auch per Rechtsklick"],
+   ["Neue Ordner und Unterordner anlegen","Direkt auf dem Server, für IMAP und Exchange; seit 0.3.1, bisher nur mit Beispieldaten geprüft"],
    ["Antworten, Weiterleiten, Senden per SMTP","Gesendete Mails per IMAP APPEND im Ordner „Gesendet“"],
    ["Entwürfe","nur lokal, kein Abgleich mit dem Server"],
    ["Suche nach Absender, Betreff und Inhalt","nur in bereits geladenen Nachrichten, versteht einfache Angaben wie „letzte Woche“"],
@@ -674,7 +675,8 @@ const DATA = {
    ["log","Logs without content","Account numbers, error types and events are logged, but no addresses, content or tokens. Apart from its own commands, the interface may only show confirmation dialogs."]],
   ok:[["Setup wizard that checks before saving","Provider detection from the domain, manual IMAP and SMTP configuration"],
    ["Multiple accounts, folders via SPECIAL-USE",""],
-   ["Read, move, archive, delete","Permanent deletion only after confirmation"],
+   ["Read, move, archive, delete","Instant in the interface while the server catches up in the background; if it fails, the message comes back. Permanent deletion only after confirmation. All actions also via right-click"],
+   ["Create new folders and subfolders","Directly on the server, for IMAP and Exchange; since 0.3.1, so far only checked with sample data"],
    ["Reply, forward, send via SMTP","Sent mail stored in “Sent” via IMAP APPEND"],
    ["Drafts","local only, not synced with the server"],
    ["Search by sender, subject and content","only in messages already loaded, understands simple German phrases like „letzte Woche“"],
