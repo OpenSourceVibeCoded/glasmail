@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Glasmail</title>
-<meta name="claude:search" content="Projektwebseite für Glasmail, einen quelloffenen E-Mail-Client für Windows, macOS und Linux mit Rust-Kern, Tauri-Oberfläche und Glas-Optik. Zeigt die aktuelle Version mit ihren Neuerungen aus den Releases, Funktionen, Anbieter, Sicherheit, Entwicklungsstand, Tastenkürzel und Download. Landingpage, Produktseite.">
+<meta name="claude:search" content="Projektwebseite für Glasmail, einen quelloffenen E-Mail-Client für Windows, macOS und Linux mit Rust-Kern, Tauri-Oberfläche und Glas-Optik. Zeigt die aktuelle Version mit ihren Neuerungen aus den Releases, Funktionen wie anpassbare Ansichten, Anbieter inklusive der entstehenden Exchange-Anbindung, Sicherheit, Entwicklungsstand, Tastenkürzel und Download. Landingpage, Produktseite.">
 <meta name="description" content="Glasmail: quelloffener E-Mail-Client für Windows, macOS und Linux. Rust-Kern, Tauri 2, Glas-Optik.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233f8cff'/%3E%3Cstop offset='1' stop-color='%235b62e6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='url(%23g)'/%3E%3Crect x='14' y='20' width='36' height='24' rx='3' fill='%23f6f8fd'/%3E%3Cpath d='M17 24l15 10 15-10' fill='none' stroke='%23467ae8' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
@@ -245,7 +245,7 @@ footer .sp{margin-left:auto}
       <div class="mods" id="mods"></div>
     </div>
     <div class="stackd" aria-label="Schichten von Glasmail">
-      <div class="layer l1"><b>Oberfläche</b><i>React + TS</i><span>Sidebar, Liste, Lesebereich, Verfassen, Einrichtung</span></div>
+      <div class="layer l1"><b>Oberfläche</b><i>React + TS</i><span>Sidebar, Liste, Lesebereich, Ansichten, Verfassen, Einrichtung</span></div>
       <div class="arrow">↕ geprüfte Tauri-Kommandos · Ereignisse</div>
       <div class="layer l2"><b>Desktop-Shell</b><i>Tauri 2</i><span>Fenster, Acrylic, Akzentfarbe, Dialoge</span></div>
       <div class="layer l3"><b>Mail-Kern</b><i>Rust</i><span>IMAP, SMTP, MIME, OAuth, HTML-Bereinigung, Abgleich</span></div>
@@ -256,7 +256,7 @@ footer .sp{margin-left:auto}
 
 <section class="band" id="anbieter">
   <div class="in">
-    <h2>Gmail, GMX, iCloud oder ein eigener Server</h2>
+    <h2>Gmail, GMX, iCloud, Exchange oder ein eigener Server</h2>
     <p class="lead">Der Einrichtungsassistent erkennt den Anbieter an der Domain und prüft IMAP und SMTP samt Anmeldung, bevor das Konto gespeichert wird. Für andere Anbieter lassen sich die Server von Hand eintragen.</p>
     <div class="tbl scroll">
       <table class="stack">
@@ -264,7 +264,7 @@ footer .sp{margin-left:auto}
         <tbody id="prov"></tbody>
       </table>
     </div>
-    <p class="lead" style="font-size:15.5px">Für Gmail mit OAuth brauchen Sie eine eigene Client-ID aus der Google Cloud Console, denn Glasmail bringt keine mit. Die Schritte stehen in der <a href="https://github.com/OpenSourceVibeCoded/glasmail#gmail-mit-oauth-einrichten">Anleitung im README</a>. Alternativ geht es mit einem App-Passwort. POP3 wird bewusst nicht unterstützt.</p>
+    <p class="lead" style="font-size:15.5px">Für Gmail mit OAuth brauchen Sie eine eigene Client-ID aus der Google Cloud Console, denn Glasmail bringt keine mit. Die Schritte stehen in der <a href="https://github.com/OpenSourceVibeCoded/glasmail#gmail-mit-oauth-einrichten">Anleitung im README</a>. Alternativ geht es mit einem App-Passwort. Die Anbindung an Microsoft Exchange und Microsoft 365 entsteht gerade, über die gängigen Protokolle, die Exchange nutzt. POP3 wird bewusst nicht unterstützt.</p>
   </div>
 </section>
 
@@ -390,7 +390,7 @@ const I = {
 
 // Funktionen
 const pil=[
- [`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="6" width="36" height="28" rx="6" fill="#3f8cff" opacity=".18"/><rect x="2" y="6" width="11" height="28" rx="6" fill="#3f8cff"/><rect x="15" y="10" width="10" height="20" rx="2" fill="#5b62e6" opacity=".55"/><rect x="27" y="10" width="8" height="20" rx="2" fill="#5b62e6" opacity=".3"/></svg>`,"Drei Spalten wie gewohnt","Konten und Ordner links, Nachrichten in der Mitte, die gewählte Mail rechts. Ungelesen, Anhang und Beantwortet sind in der Liste markiert."],
+ [`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="6" width="36" height="28" rx="6" fill="#3f8cff" opacity=".18"/><rect x="2" y="6" width="11" height="28" rx="6" fill="#3f8cff"/><rect x="15" y="10" width="10" height="20" rx="2" fill="#5b62e6" opacity=".55"/><rect x="27" y="10" width="8" height="20" rx="2" fill="#5b62e6" opacity=".3"/></svg>`,"Ansicht nach Wunsch","Lesebereich rechts, unten oder aus, die Liste mehrzeilig oder in Spalten. Vorlagen wie Kompakt, Einzeln, Klassisch und Vorschau, dazu Sortierung, Gruppen, Filter und Unterhaltungen. Jeder Ordner merkt sich seine eigene Ansicht."],
  [`<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#3f8cff" opacity=".18"/><path d="M12 20a8 8 0 0 1 14-5.3M28 20a8 8 0 0 1-14 5.3" stroke="#3f8cff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M26 9v6h-6M14 31v-6h6" stroke="#5b62e6" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,"Sauberer Abgleich","Pro Ordner die neuesten 300 Nachrichten, ältere bei Bedarf. Flags, gelöschte Nachrichten und UIDVALIDITY werden abgeglichen, automatisch alle fünf Minuten oder mit F5."],
  [`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="8" width="32" height="24" rx="4" fill="#3f8cff" opacity=".18"/><path d="M8 13l12 8 12-8" stroke="#3f8cff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31" cy="29" r="7" fill="#5b62e6"/><path d="M28 29h6M31 26v6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>`,"Schreiben, antworten, weiterleiten","Antworten, Allen antworten und Weiterleiten mit den Originalanhängen. Entwürfe werden automatisch lokal gespeichert, gesendete Mails landen per IMAP im Ordner „Gesendet“."],
  [`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="5" width="34" height="30" rx="6" fill="#5b62e6" opacity=".2"/><rect x="7" y="9" width="26" height="22" rx="4" fill="#3f8cff" opacity=".45"/><path d="M7 15h26" stroke="#fff" stroke-width="2" opacity=".8"/><circle cx="30" cy="12" r="1.6" fill="#fff"/></svg>`,"Glas-Optik","Unter Windows 11 Acrylic oder Mica, die Windows-Akzentfarbe, ein rahmenloses Fenster mit eigener Titelleiste und ein heller und ein dunkler Modus. Unter macOS und Linux sind die Flächen deckend."]
@@ -407,9 +407,10 @@ const prov=[
  ["GMX (.de/.net/.at/.ch)","imap.gmx.net:993 SSL/TLS","mail.gmx.net:587 STARTTLS","Passwort; „POP3/IMAP Abruf“ im Postfach aktivieren"],
  ["GMX (.com)","imap.gmx.com:993 SSL/TLS","mail.gmx.com:587 STARTTLS","Passwort"],
  ["iCloud Mail","imap.mail.me.com:993 SSL/TLS","smtp.mail.me.com:587 STARTTLS","App-spezifisches Passwort"],
+ ["Microsoft Exchange / Microsoft 365","in Entwicklung","in Entwicklung","Anbindung über die gängigen Exchange-Protokolle, in Arbeit"],
  ["Andere","manuell","manuell","Passwort (PLAIN/LOGIN), nur über TLS oder STARTTLS"]
 ];
-$("prov").innerHTML = prov.map(r=>`<tr>${r.map((c,i)=>`<td>${i===1||i===2?`<code>${c}</code>`:c}</td>`).join('')}</tr>`).join('');
+$("prov").innerHTML = prov.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${['Anbieter','IMAP','SMTP','Anmeldung'][i]}">${(i===1||i===2)&&c!=="in Entwicklung"?`<code>${c}</code>`:c}</td>`).join('')}</tr>`).join('');
 
 // Sicherheit
 const sec=[
@@ -426,6 +427,7 @@ $("secg").innerHTML = sec.map(s=>`<div><h3>${ic(I[s[0]])}${s[1]}</h3><p>${s[2]}<
 const ok=[
  ["Einrichtungsassistent mit Prüfung vor dem Speichern","Anbietererkennung über die Domain, manuelle Konfiguration von IMAP und SMTP"],
  ["Mehrere Konten, Ordner über SPECIAL-USE",""],
+ ["Anpassbare Ansichten","Lesebereich rechts/unten/aus, Spalten, Sortierung, Gruppen, Filter und Unterhaltungen, gespeichert pro Ordner"],
  ["Lesen, Verschieben, Archivieren, Löschen","Endgültiges Löschen erst nach Rückfrage"],
  ["Antworten, Weiterleiten, Senden per SMTP","Gesendete Mails per IMAP APPEND im Ordner „Gesendet“"],
  ["Entwürfe","nur lokal, kein Abgleich mit dem Server"],
@@ -438,6 +440,8 @@ const no=[
  ["HTML-Editor","gesendet wird Nur-Text"],
  ["IMAP IDLE (Push)","stattdessen Abgleich alle fünf Minuten und mit F5/F9"],
  ["Mehrfachauswahl in der Liste",""],
+ ["Filter und Unterhaltungen über den ganzen Ordner","sie beziehen sich bisher auf die lokal geladenen Nachrichten"],
+ ["Microsoft Exchange / Microsoft 365","in Entwicklung, über die gängigen Exchange-Protokolle"],
  ["Kontakte, Kalender, Regeln, Signaturen",""],
  ["Code-Signatur der Installer","SmartScreen und macOS warnen beim ersten Start"]
 ];
@@ -446,7 +450,7 @@ $("ok").innerHTML=li(ok); $("no").innerHTML=li(no);
 $("nOk").textContent=ok.length; $("nNo").textContent=no.length;
 
 // Tasten
-const keys=[["Neue E-Mail","Strg+N"],["Antworten","Strg+R"],["Allen antworten","Strg+Umschalt+R"],["Weiterleiten","Strg+F"],["Als gelesen markieren","Strg+Q"],["Als ungelesen markieren","Strg+U"],["Löschen","Entf"],["Vorherige / nächste","↑ / ↓"],["Suche","Strg+E"],["Senden/Empfangen","F5 / F9"],["Senden (Verfassen)","Strg+Eingabe"],["Entwurf speichern","Strg+S"]];
+const keys=[["Neue E-Mail","Strg+N"],["Antworten","Strg+R"],["Allen antworten","Strg+Umschalt+R"],["Weiterleiten","Strg+F"],["Als gelesen markieren","Strg+Q"],["Als ungelesen markieren","Strg+U"],["Löschen","Entf"],["Vorherige / nächste","↑ / ↓"],["Öffnen / zurück (Vorschau)","Eingabe / Esc"],["Suche","Strg+E"],["Senden/Empfangen","F5 / F9"],["Senden (Verfassen)","Strg+Eingabe"],["Entwurf speichern","Strg+S"]];
 $("keys").innerHTML = keys.map(k=>`<div><span>${k[0]}</span><kbd>${k[1]}</kbd></div>`).join('');
 
 // Voraussetzungen
