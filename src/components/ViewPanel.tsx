@@ -8,6 +8,8 @@ import {
   LayoutSettings,
   ListFilter,
   PRESETS,
+  QUICK_ACTIONS,
+  QuickAction,
   SORT_LABELS,
   SortKey,
   activePreset,
@@ -260,6 +262,67 @@ export function ViewPanel(p: Props) {
             </button>
           )}
         </div>
+      </div>
+
+      <div className="vp-section">
+        <div className="vp-title">Schnellaktionen</div>
+        <div className="qa-config">
+          {QUICK_ACTIONS.map((a) => {
+            const on = p.layout.quickActions.includes(a.id);
+            const full = !on && p.layout.quickActions.length >= 4;
+            const key = p.layout.actionKeys[a.id] ?? "";
+            const setKey = (raw: string) => {
+              const k = raw.slice(-1).toLowerCase();
+              const keys: Partial<Record<QuickAction, string>> = { ...p.layout.actionKeys };
+              if (!k || !/^[a-z0-9]$/.test(k)) {
+                delete keys[a.id];
+              } else {
+                // Eine Taste gehört höchstens einer Aktion
+                for (const other of Object.keys(keys) as QuickAction[]) if (keys[other] === k) delete keys[other];
+                keys[a.id] = k;
+              }
+              p.onLayout({ actionKeys: keys });
+            };
+            return (
+              <div key={a.id} className="qa-config-row">
+                <label className={`vp-check ${full ? "disabled" : ""}`}>
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    disabled={full}
+                    onChange={(e) =>
+                      p.onLayout({
+                        quickActions: e.target.checked
+                          ? QUICK_ACTIONS.map((x) => x.id).filter((id) => id === a.id || p.layout.quickActions.includes(id))
+                          : p.layout.quickActions.filter((x) => x !== a.id),
+                      })
+                    }
+                  />
+                  {a.label}
+                </label>
+                <input
+                  className="key-input"
+                  value={key.toUpperCase()}
+                  onChange={(e) => setKey(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Backspace" || e.key === "Delete") {
+                      e.preventDefault();
+                      setKey("");
+                    }
+                  }}
+                  maxLength={2}
+                  placeholder="–"
+                  aria-label={`Taste für ${a.label}`}
+                  title="Einzeltaste (A–Z, 0–9) ohne Strg; leer lassen für keine"
+                />
+              </div>
+            );
+          })}
+        </div>
+        <p className="vp-hint">
+          Bis zu vier Aktionen erscheinen beim Überfahren einer Nachricht. Tasten wirken auf die ausgewählte Nachricht, wenn
+          kein Eingabefeld aktiv ist.
+        </p>
       </div>
 
       <div className="vp-footer">

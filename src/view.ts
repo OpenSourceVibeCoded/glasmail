@@ -26,7 +26,23 @@ export interface LayoutSettings {
   listWidth: number;
   listHeight: number;
   sidebarWidth: number;
+  /** Schnellaktionen beim Überfahren einer Zeile (höchstens 4, Reihenfolge = Anzeige) */
+  quickActions: QuickAction[];
+  /** Optionale Einzeltasten (ohne Strg) je Aktion */
+  actionKeys: Partial<Record<QuickAction, string>>;
 }
+
+/** Schnellaktionen in der Nachrichtenliste (beim Überfahren einer Zeile) und per Taste */
+export type QuickAction = "archive" | "read" | "flag" | "move" | "delete" | "snooze";
+
+export const QUICK_ACTIONS: { id: QuickAction; label: string }[] = [
+  { id: "archive", label: "Archivieren" },
+  { id: "read", label: "Gelesen/Ungelesen" },
+  { id: "flag", label: "Markieren" },
+  { id: "snooze", label: "Später erinnern" },
+  { id: "move", label: "Verschieben" },
+  { id: "delete", label: "Löschen" },
+];
 
 export interface FolderView {
   sort: SortKey;
@@ -102,6 +118,8 @@ export const DEFAULT_LAYOUT: LayoutSettings = {
   listWidth: 380,
   listHeight: 300,
   sidebarWidth: 236,
+  quickActions: ["archive", "read", "snooze", "delete"],
+  actionKeys: {},
 };
 
 export const DEFAULT_FOLDER_VIEW: FolderView = {
@@ -150,6 +168,13 @@ export function loadLayout(): LayoutSettings {
   l.columns = l.columns.filter((c) => known.has(c));
   if (!l.columns.includes("subject")) l.columns.push("subject");
   l.zoom = Math.min(1.5, Math.max(0.8, Number(l.zoom) || 1));
+  const qa = new Set(QUICK_ACTIONS.map((a) => a.id));
+  l.quickActions = (Array.isArray(l.quickActions) ? l.quickActions : DEFAULT_LAYOUT.quickActions).filter((a) => qa.has(a)).slice(0, 4);
+  const keys: Partial<Record<QuickAction, string>> = {};
+  for (const [k, v] of Object.entries(l.actionKeys && typeof l.actionKeys === "object" ? l.actionKeys : {})) {
+    if (qa.has(k as QuickAction) && typeof v === "string" && /^[a-z0-9]$/.test(v)) keys[k as QuickAction] = v;
+  }
+  l.actionKeys = keys;
   return l;
 }
 

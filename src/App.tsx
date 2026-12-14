@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   BookUser,
   CalendarDays,
+  Clock,
   FolderInput,
   Forward,
   LayoutPanelLeft,
@@ -14,41 +15,52 @@ import {
   MailOpen,
   Mail,
   PanelLeft,
+  Paperclip,
   RefreshCw,
   Reply,
   ReplyAll,
   Search,
   SquarePen,
   Trash2,
+  Undo2,
   X,
 } from "lucide-react";
 import { api, errorMessage, type ListQuery } from "./api";
 import type {
   Account,
   AppInfo,
+  AttachmentEntry,
   Draft,
+  Favorite,
   Folder,
+  LocalCounts,
   MailChangedEvent,
   MessageDetail,
   MessageSummary,
+  SnoozedMessage,
   SyncStatusEvent,
 } from "./types";
 import { DraftList, MessageList } from "./components/MessageList";
 import { ReadingPane } from "./components/ReadingPane";
 import { Composer } from "./components/Composer";
 import { SetupWizard } from "./components/SetupWizard";
-import { Selection, Sidebar, ThemePref, folderLabel, sortFolders } from "./components/Sidebar";
+import { Selection, Sidebar, ThemePref, UNDO_DELAYS, folderLabel, sortFolders } from "./components/Sidebar";
 import { Popover } from "./components/Popover";
 import { TitleBar } from "./components/TitleBar";
 import { ViewPanel } from "./components/ViewPanel";
 import { CalendarView } from "./components/CalendarView";
 import { ContactsView } from "./components/ContactsView";
+import { AttachmentsView } from "./components/AttachmentsView";
+import { SendersView } from "./components/SendersView";
+import { IdentitiesDialog } from "./components/IdentitiesDialog";
+import { SnoozeMenu, formatWhen } from "./components/SnoozeMenu";
 import {
   DEFAULT_FOLDER_VIEW,
   DEFAULT_LAYOUT,
   FILTER_LABELS,
   FolderView,
   LayoutSettings,
+  QuickAction,
   buildRows,
   loadDefaultFolderView,
   loadFolderViews,
@@ -59,8 +71,34 @@ import {
 
 const PAGE = 500;
 
-type Module = "mail" | "calendar" | "contacts";
+type Module = "mail" | "calendar" | "contacts" | "attachments";
 
+/** Nachricht in der Sendewarteschlange („Senden rückgängig machen“) */
+interface PendingSend {
+  id: number;
+  draft: Draft;
+  sendAt: number;
+}
+
+function loadUndoDelay(): number {
+  const v = Number(localStorage.getItem("send.undoDelay") ?? "10");
+  return (UNDO_DELAYS as readonly number[]).includes(v) ? v : 10;
+}
+
+/** Zerlegt einen mailto:-Link in Empfänger, Betreff und Text. */
+function parseMailto(href: string): { to: string; subject: string; body: string } {
+  const rest = href.slice(7);
+  const [addr, query = ""] = rest.split("?", 2);
+  const params = new URLSearchParams(query);
+  const dec = (v: string) => {
+    try {
+      return decodeURIComponent(v);
+    } catch {
+      return v;
+    }
+  };
+  return { to: dec(addr ?? ""), subject: params.get("subject") ?? "", body: params.get("body") ?? "" };
+}
 interface Toast {
   id: number;
   text: string;
@@ -102,7 +140,7 @@ export default function App() {
   const [sidebarHidden, setSidebarHidden] = useState(() => window.innerWidth < 980);
   const [module, setModule] = useState<Module>(() => {
     const m = localStorage.getItem("view.module");
-    return m === "calendar" || m === "contacts" ? m : "mail";
+    return m === "calendar" || m === "contacts" || m === "attachments" ? m : "mail";
   });
   const [layout, setLayout] = useState<LayoutSettings>(loadLayout);
   useEffect(() => localStorage.setItem("view.module", module), [module]);
@@ -113,7 +151,19 @@ export default function App() {
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
   const [expandedThreads, setExpandedThreads] = useState<Set<string>>(() => new Set());
   const [matchingCount, setMatchingCount] = useState(0);
+  const [searchInterp, setSearchInterp] = useState<string[]>([]);
+  const [favorites, setFavorites] = useState<Favorite[]>([]);
+  const [counts, setCounts] = useState<LocalCounts>({ snoozed: 0, unindexedAttachments: 0 });
+  const [snoozeOpen, setSnoozeOpen] = useState(false);
+  const [identitiesFor, setIdentitiesFor] = useState<Account | null>(null);
+  const [attachmentAddress, setAttachmentAddress] = useState<string | null>(null);
+  const [undoDelay, setUndoDelay] = useState(loadUndoDelay);
+  const [pending, setPending] = useState<PendingSend[]>([]);
+  const [, setTick] = useState(0);
+  const sendTimers = useRef(new Map<number, number>());
+  const pendingOpenRef = useRef<number | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => localStorage.setItem("send.undoDelay", String(undoDelay)), [undoDelay]);
 
   // ---------------------------------------------------------------- Hilfen
   const toast = useCallback((text: string, kind: "info" | "error" = "info") => {
@@ -253,10 +303,19 @@ export default function App() {
     api.listDrafts().then(setDrafts).catch(() => undefined);
   }, []);
 
+  const loadFavorites = useCallback(() => {
+    api.listFavorites().then(setFavorites).catch(() => undefined);
+  }, []);
+  const loadCounts = useCallback(() => {
+    api.localCounts().then(setCounts).catch(() => undefined);
+  }, []);
+
   useEffect(() => {
     loadAccounts().then((list) => list.forEach((a) => loadFolders(a.id)));
     loadDrafts();
-  }, [loadAccounts, loadFolders, loadDrafts]);
+    loadFavorites();
+    loadCounts();
+  }, [loadAccounts, loadFolders, loadDrafts, loadFavorites, loadCounts]);
 
   // Standardauswahl: Posteingang des ersten Kontos
   useEffect(() => {
@@ -278,11 +337,17 @@ export default function App() {
   const requestRef = useRef(0);
   const loadList = useCallback(async (silent = false) => {
     const sel = selectionRef.current;
-    if (sel?.kind !== "folder") return;
+    if (sel?.kind !== "folder" && sel?.kind !== "snoozed" && sel?.kind !== "person") return;
     const req = ++requestRef.current;
     if (!silent) setListLoading(true);
     try {
-      const page = await api.listMessages(sel.folderId, 0, limitRef.current, queryRef.current);
+      let page;
+      if (sel.kind === "folder") {
+        page = await api.listMessages(sel.folderId, 0, limitRef.current, queryRef.current);
+      } else {
+        const list = sel.kind === "snoozed" ? await api.listSnoozed() : await api.messagesForAddress(sel.address);
+        page = { messages: list, localCount: list.length, matchingCount: list.length };
+      }
       // Nur die jüngste Anfrage übernehmen (Ordner- oder Ansichtswechsel während des Ladens)
       if (req === requestRef.current) {
         setMessages(page.messages);
@@ -307,6 +372,15 @@ export default function App() {
     setReaderOpen(false);
     setCollapsedGroups(new Set());
     setExpandedThreads(new Set());
+    setListError(null);
+    // Sprung aus der Anhangsübersicht: die gewünschte Nachricht gleich auswählen
+    const want = pendingOpenRef.current;
+    pendingOpenRef.current = null;
+    if (want != null) setSelectedId(want);
+    if (selection?.kind === "snoozed" || selection?.kind === "person") {
+      void loadList();
+      return;
+    }
     if (selection?.kind !== "folder") return;
     void loadList();
     api.syncFolder(selection.folderId).catch((e) => setListError(errorMessage(e)));
@@ -332,11 +406,14 @@ export default function App() {
       pendingAccounts.clear();
       if (reloadList) void loadList(true);
       reloadList = false;
+      loadCounts();
+      loadFavorites();
     };
     const un1 = listen<MailChangedEvent>("mail-changed", (e) => {
       pendingAccounts.add(e.payload.accountId);
       const sel = selectionRef.current;
       if (sel?.kind === "folder" && (e.payload.folderId === null || e.payload.folderId === sel.folderId)) reloadList = true;
+      if (sel?.kind === "snoozed" || sel?.kind === "person") reloadList = true;
       window.clearTimeout(timer);
       timer = window.setTimeout(flush, 250);
     });
@@ -345,24 +422,33 @@ export default function App() {
       setSyncing((x) => ({ ...x, [accountId]: s }));
       if (!s) setSyncErrors((x) => ({ ...x, [accountId]: error ? error.message : null }));
     });
+    const un3 = listen<{ count: number }>("snooze-due", (e) => {
+      const n = e.payload.count;
+      toast(n === 1 ? "Eine zurückgestellte Nachricht ist wieder im Posteingang." : `${n} zurückgestellte Nachrichten sind wieder im Posteingang.`);
+    });
     return () => {
       window.clearTimeout(timer);
       un1.then((f) => f());
       un2.then((f) => f());
+      un3.then((f) => f());
     };
-  }, [loadFolders, loadList]);
+  }, [loadFolders, loadList, loadCounts, loadFavorites, toast]);
 
   // Suche (lokal, über bereits synchronisierte Nachrichten)
   useEffect(() => {
     const q = query.trim();
     if (!q) {
       setSearchResults(null);
+      setSearchInterp([]);
       return;
     }
     const t = window.setTimeout(() => {
       api
         .searchMessages(q, selection?.kind === "folder" ? selection.accountId : null, null, listQuery)
-        .then(setSearchResults)
+        .then((r) => {
+          setSearchResults(r.messages);
+          setSearchInterp(r.interpretation);
+        })
         .catch((e) => toast(errorMessage(e), "error"));
     }, 250);
     return () => window.clearTimeout(t);
@@ -429,25 +515,39 @@ export default function App() {
     }
   };
 
-  const toggleRead = async (force?: boolean) => {
-    if (!selectedSummary) return;
-    const seen = force ?? !selectedSummary.seen;
+  const toggleRead = async (force?: boolean, target: MessageSummary | null = selectedSummary) => {
+    if (!target) return;
+    const seen = force ?? !target.seen;
     try {
-      await api.setSeen([selectedSummary.id], seen);
-      patchMessages([selectedSummary.id], { seen });
+      await api.setSeen([target.id], seen);
+      patchMessages([target.id], { seen });
     } catch (e) {
       toast(errorMessage(e), "error");
     }
   };
 
-  const accountFolders = selectedSummary ? sortFolders(folders[selectedSummary.accountId] ?? []) : [];
-  const archiveTarget =
-    accountFolders.find((f) => f.role === "archive") ?? accountFolders.find((f) => f.role === "all") ?? null;
+  const toggleFlag = async (target: MessageSummary | null = selectedSummary) => {
+    if (!target) return;
+    const flagged = !target.flagged;
+    try {
+      await api.setFlagged([target.id], flagged);
+      patchMessages([target.id], { flagged });
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    }
+  };
 
-  const moveTo = async (target: Folder) => {
+  const archiveFor = (m: MessageSummary | null) => {
+    const list = m ? sortFolders(folders[m.accountId] ?? []) : [];
+    return list.find((f) => f.role === "archive") ?? list.find((f) => f.role === "all") ?? null;
+  };
+  const accountFolders = selectedSummary ? sortFolders(folders[selectedSummary.accountId] ?? []) : [];
+  const archiveTarget = archiveFor(selectedSummary);
+
+  const moveTo = async (target: Folder, msg: MessageSummary | null = selectedSummary) => {
     setMoveOpen(false);
-    if (!selectedSummary || target.id === selectedSummary.folderId) return;
-    const id = selectedSummary.id;
+    if (!msg || target.id === msg.folderId) return;
+    const id = msg.id;
     try {
       await api.moveMessages([id], target.id);
       removeFromList([id]);
@@ -457,7 +557,44 @@ export default function App() {
     }
   };
 
-  const deleteSelected = async () => {
+  const archive = (msg: MessageSummary | null = selectedSummary) => {
+    const target = archiveFor(msg);
+    if (!msg) return;
+    if (!target) {
+      toast("Für dieses Konto wurde kein Archivordner gefunden.", "error");
+      return;
+    }
+    if (target.id === msg.folderId) return;
+    void moveTo(target, msg);
+  };
+
+  const snooze = async (until: Date, msg: MessageSummary | null = selectedSummary) => {
+    setSnoozeOpen(false);
+    if (!msg) return;
+    try {
+      await api.snoozeMessages([msg.id], Math.floor(until.getTime() / 1000));
+      removeFromList([msg.id]);
+      loadCounts();
+      toast(`Zurückgestellt bis ${formatWhen(until)}.`);
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    }
+  };
+
+  const unsnooze = async (msg: MessageSummary | null = selectedSummary) => {
+    if (!msg) return;
+    try {
+      await api.snoozeMessages([msg.id], null);
+      removeFromList([msg.id]);
+      loadCounts();
+      toast("Nachricht ist wieder im ursprünglichen Ordner.");
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    }
+  };
+
+  const deleteSelected = async (msg: MessageSummary | null = selectedSummary) => {
+    const selectedSummary = msg;
     if (!selectedSummary) return;
     const list = folders[selectedSummary.accountId] ?? [];
     const src = list.find((f) => f.id === selectedSummary.folderId);
@@ -505,6 +642,141 @@ export default function App() {
     }
   };
 
+  const quickAction = (m: MessageSummary, action: QuickAction) => {
+    switch (action) {
+      case "archive":
+        archive(m);
+        break;
+      case "read":
+        void toggleRead(undefined, m);
+        break;
+      case "flag":
+        void toggleFlag(m);
+        break;
+      case "delete":
+        void deleteSelected(m);
+        break;
+      case "move":
+        setSelectedId(m.id);
+        setMoveOpen(true);
+        break;
+      case "snooze":
+        if (selection?.kind === "snoozed") {
+          void unsnooze(m);
+        } else {
+          setSelectedId(m.id);
+          setSnoozeOpen(true);
+        }
+        break;
+    }
+  };
+
+  // ---------------------------------------------------------------- Senden rückgängig machen
+  const sendNow = async (draft: Draft) => {
+    try {
+      const r = await api.sendMessage(draft);
+      toast(r.warning ?? "Nachricht gesendet.", r.warning ? "error" : "info");
+    } catch (e) {
+      toast(`Nicht gesendet: ${errorMessage(e)} Die Nachricht liegt unter „Lokale Entwürfe“.`, "error");
+    } finally {
+      loadDrafts();
+    }
+  };
+
+  const queueSend = (draft: Draft) => {
+    if (undoDelay === 0) {
+      void sendNow(draft);
+      return;
+    }
+    const id = Date.now() + Math.random();
+    const timer = window.setTimeout(() => {
+      sendTimers.current.delete(id);
+      setPending((l) => l.filter((x) => x.id !== id));
+      void sendNow(draft);
+    }, undoDelay * 1000);
+    sendTimers.current.set(id, timer);
+    setPending((l) => [...l, { id, draft, sendAt: Date.now() + undoDelay * 1000 }]);
+  };
+
+  const undoSend = (p: PendingSend) => {
+    const t = sendTimers.current.get(p.id);
+    if (t == null) return; // bereits unterwegs
+    window.clearTimeout(t);
+    sendTimers.current.delete(p.id);
+    setPending((l) => l.filter((x) => x.id !== p.id));
+    openComposer(p.draft);
+  };
+
+  const sendPendingNow = (p: PendingSend) => {
+    const t = sendTimers.current.get(p.id);
+    if (t == null) return;
+    window.clearTimeout(t);
+    sendTimers.current.delete(p.id);
+    setPending((l) => l.filter((x) => x.id !== p.id));
+    void sendNow(p.draft);
+  };
+
+  // Countdown anzeigen, solange etwas in der Warteschlange liegt
+  useEffect(() => {
+    if (pending.length === 0) return;
+    const i = window.setInterval(() => setTick((t) => t + 1), 250);
+    return () => window.clearInterval(i);
+  }, [pending.length]);
+
+  // ---------------------------------------------------------------- Absender, Favoriten, Abmelden
+  const favoriteSet = useMemo(() => new Set(favorites.map((f) => f.address.toLowerCase())), [favorites]);
+
+  const toggleFavorite = async (address: string, name: string, favorite: boolean) => {
+    try {
+      await api.setFavorite(address, name, favorite);
+      loadFavorites();
+      toast(favorite ? `${name || address} zu Favoriten hinzugefügt.` : `${name || address} aus Favoriten entfernt.`);
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    }
+  };
+
+  const setSenderState = async (address: string, state: "mute" | "block" | "none") => {
+    try {
+      await api.setSenderState(address, state);
+      toast(
+        state === "mute"
+          ? `${address} ist stummgeschaltet: neue Nachrichten werden als gelesen markiert.`
+          : state === "block"
+            ? `${address} ist blockiert: neue Nachrichten werden in den Spam-Ordner verschoben.`
+            : `Stummschaltung/Blockierung für ${address} aufgehoben.`,
+      );
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    }
+  };
+
+  const showPerson = (address: string, name: string) => {
+    setModule("mail");
+    setSelection({ kind: "person", address, name });
+  };
+
+  const unsubscribe = (target: string) => {
+    if (target.toLowerCase().startsWith("mailto:")) {
+      const accountId = selectedSummary?.accountId ?? currentAccountId;
+      if (accountId == null) return;
+      const m = parseMailto(target);
+      openComposer({ ...emptyDraft(accountId, m.to), subject: m.subject || "unsubscribe", body: m.body });
+      toast("Abmelde-E-Mail vorbereitet. Sie wird erst gesendet, wenn Sie auf „Senden“ klicken.");
+      return;
+    }
+    api
+      .openExternalLink(target)
+      .then(() => toast("Abmeldeseite im Browser geöffnet. Die Abmeldung muss dort bestätigt werden."))
+      .catch((e) => toast(errorMessage(e), "error"));
+  };
+
+  const jumpToAttachment = (a: AttachmentEntry) => {
+    pendingOpenRef.current = a.messageId;
+    setModule("mail");
+    setSelection({ kind: "folder", folderId: a.folderId, accountId: a.accountId });
+  };
+
   const openLink = (href: string) => {
     if (href.toLowerCase().startsWith("mailto:")) {
       const addr = decodeURIComponent(href.slice(7).split("?")[0] ?? "");
@@ -541,10 +813,10 @@ export default function App() {
     if (composer || wizardOpen) return;
     const ctrl = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
-    // Strg+1/2/3 wechselt zwischen E-Mail, Kalender und Kontakte (wie in Outlook)
-    if (ctrl && !e.shiftKey && !e.altKey && (key === "1" || key === "2" || key === "3")) {
+    // Strg+1/2/3/4 wechselt zwischen E-Mail, Kalender, Kontakten und Anhängen (wie in Outlook)
+    if (ctrl && !e.shiftKey && !e.altKey && (key === "1" || key === "2" || key === "3" || key === "4")) {
       e.preventDefault();
-      setModule(key === "1" ? "mail" : key === "2" ? "calendar" : "contacts");
+      setModule(key === "1" ? "mail" : key === "2" ? "calendar" : key === "3" ? "contacts" : "attachments");
       return;
     }
     if (module !== "mail") return;
@@ -570,6 +842,15 @@ export default function App() {
         searchRef.current?.blur();
       }
       return;
+    }
+    // Frei belegbare Einzeltasten für Schnellaktionen
+    if (!ctrl && !e.altKey && !e.shiftKey && selectedSummary) {
+      const hit = (Object.entries(layout.actionKeys) as [QuickAction, string][]).find(([, k]) => k === key);
+      if (hit) {
+        e.preventDefault();
+        quickAction(selectedSummary, hit[0]);
+        return;
+      }
     }
     if (e.key === "Escape" && readerOpen) {
       e.preventDefault();
@@ -611,6 +892,9 @@ export default function App() {
     } else if (e.key === "Delete") {
       e.preventDefault();
       void deleteSelected();
+    } else if (ctrl && e.shiftKey && key === "g") {
+      e.preventDefault();
+      void toggleFlag();
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const idx = navIds.indexOf(selectedId ?? -1);
@@ -666,12 +950,25 @@ export default function App() {
   const anySyncing = Object.values(syncing).some(Boolean);
   const hasSelection = selectedSummary != null;
   const accountName = (id: number) => accounts.find((a) => a.id === id)?.email ?? "";
-  const listTitle = searchResults ? "Suchergebnisse" : currentFolder ? folderLabel(currentFolder) : "Nachrichten";
+  const listTitle = searchResults
+    ? "Suchergebnisse"
+    : currentFolder
+      ? folderLabel(currentFolder)
+      : selection?.kind === "snoozed"
+        ? "Zurückgestellt"
+        : selection?.kind === "person"
+          ? selection.name || selection.address
+          : "Nachrichten";
   const listSubtitle = searchResults
     ? `${searchResults.length} Treffer in geladenen Nachrichten`
     : currentFolder
       ? `${accountName(currentFolder.accountId)} · ${currentFolder.unread > 0 ? `${currentFolder.unread} ungelesen · ` : ""}${currentFolder.total} insgesamt`
-      : undefined;
+      : selection?.kind === "snoozed"
+        ? "Nur in Glasmail ausgeblendet · erscheinen zum gewählten Zeitpunkt wieder als ungelesen"
+        : selection?.kind === "person"
+          ? `${selection.address} · Nachrichten von und an diese Adresse (lokal geladen)`
+          : undefined;
+  const snoozedUntil = selection?.kind === "snoozed" && selectedSummary ? (selectedSummary as SnoozedMessage).until : null;
   const syncError = currentAccountId != null ? syncErrors[currentAccountId] : null;
   const filtered = !searchResults && folderView.filter !== "all";
   const folderName = (folderId: number) => {
@@ -684,7 +981,17 @@ export default function App() {
   const pane = layout.readingPane;
   const soloReader = pane === "off" && readerOpen && selectedId != null;
   const readingPane = (
-    <ReadingPane messageId={selectedId} onLoaded={onDetailLoaded} onOpenLink={openLink} onToast={toast} />
+    <ReadingPane
+      messageId={selectedId}
+      onLoaded={onDetailLoaded}
+      onOpenLink={openLink}
+      onToast={toast}
+      favorites={favoriteSet}
+      onToggleFavorite={toggleFavorite}
+      onUnsubscribe={unsubscribe}
+      onShowSender={showPerson}
+      onSenderState={setSenderState}
+    />
   );
 
   return (
@@ -739,6 +1046,7 @@ export default function App() {
             ["mail", Mail, "E-Mail (Strg+1)"],
             ["calendar", CalendarDays, "Kalender (Strg+2)"],
             ["contacts", BookUser, "Kontakte (Strg+3)"],
+            ["attachments", Paperclip, "Anhänge (Strg+4)"],
           ] as const
         ).map(([m, Icon, label]) => (
           <button
@@ -774,6 +1082,17 @@ export default function App() {
           />
         </main>
       )}
+      {module === "attachments" && (
+        <main className="main">
+          <AttachmentsView
+            accounts={accounts}
+            address={attachmentAddress}
+            onClearAddress={() => setAttachmentAddress(null)}
+            onOpenMessage={jumpToAttachment}
+            onToast={toast}
+          />
+        </main>
+      )}
       {module === "mail" && !sidebarHidden && (
         <Sidebar
           accounts={accounts}
@@ -792,6 +1111,16 @@ export default function App() {
           onAddAccount={() => setWizardOpen(true)}
           onRemoveAccount={removeAccount}
           onTheme={setTheme}
+          favorites={favorites}
+          snoozedCount={counts.snoozed}
+          undoDelay={undoDelay}
+          onUndoDelay={setUndoDelay}
+          onIdentities={setIdentitiesFor}
+          onFavoriteAttachments={(f) => {
+            setAttachmentAddress(f.address);
+            setModule("attachments");
+          }}
+          onRemoveFavorite={(f) => void toggleFavorite(f.address, f.name, false)}
         />
       )}
       {module === "mail" && !sidebarHidden && (
@@ -847,7 +1176,7 @@ export default function App() {
                   ))}
               </Popover>
             </div>
-            <button className="tool-btn" disabled={!hasSelection} onClick={deleteSelected} title="Löschen (Entf)">
+            <button className="tool-btn" disabled={!hasSelection} onClick={() => deleteSelected()} title="Löschen (Entf)">
               <Trash2 size={17} />
               <span>Löschen</span>
             </button>
@@ -860,6 +1189,22 @@ export default function App() {
               {selectedSummary?.seen === false ? <MailOpen size={17} /> : <Mail size={17} />}
               <span>{selectedSummary?.seen === false ? "Gelesen" : "Ungelesen"}</span>
             </button>
+            {selection?.kind === "snoozed" ? (
+              <button className="tool-btn" disabled={!hasSelection} onClick={() => unsnooze()} title="Jetzt zurückholen">
+                <Undo2 size={17} />
+                <span>Zurückholen</span>
+              </button>
+            ) : (
+              <div className="account-menu-anchor">
+                <button className="tool-btn" disabled={!hasSelection} onClick={() => setSnoozeOpen(true)} title="Später erinnern">
+                  <Clock size={17} />
+                  <span>Später</span>
+                </button>
+                <Popover open={snoozeOpen} onClose={() => setSnoozeOpen(false)} className="snooze-popover">
+                  <SnoozeMenu onPick={(until) => void snooze(until)} />
+                </Popover>
+              </div>
+            )}
           </div>
           <div className="commandbar-spacer" />
           <div className="account-menu-anchor">
@@ -908,6 +1253,17 @@ export default function App() {
           </div>
         )}
 
+        {selection?.kind === "senders" ? (
+          <div className="panes pane-full">
+            <SendersView
+              accounts={accounts}
+              folders={folders}
+              onShowSender={showPerson}
+              onUnsubscribe={unsubscribe}
+              onToast={toast}
+            />
+          </div>
+        ) : (
         <div className={`panes pane-${pane}`}>
           {soloReader ? (
             <div className="reader-solo">
@@ -950,6 +1306,15 @@ export default function App() {
                     onView={updateView}
                     onColWidth={(id, w) => updateLayout({ colWidths: { ...layout.colWidths, [id]: w } })}
                     onLoadOlder={loadOlder}
+                    onQuickAction={quickAction}
+                    searchChips={searchInterp}
+                    emptyText={
+                      selection?.kind === "snoozed"
+                        ? "Keine zurückgestellten Nachrichten."
+                        : selection?.kind === "person"
+                          ? "Keine lokal geladenen Nachrichten von oder an diese Adresse."
+                          : undefined
+                    }
                     onRetry={() => {
                       setListError(null);
                       if (selection?.kind === "folder") api.syncFolder(selection.folderId).catch((e) => setListError(errorMessage(e)));
@@ -970,11 +1335,14 @@ export default function App() {
             </>
           )}
         </div>
+        )}
 
         {layout.showStatusbar && (
         <footer className="statusbar">
           {selection?.kind === "drafts" ? (
             <span>{drafts.length} lokale Entwürfe</span>
+          ) : selection?.kind === "senders" ? (
+            <span>Regeln und Absendereinstellungen werden nur auf diesem PC gespeichert</span>
           ) : (
             <>
               <span>
@@ -986,6 +1354,7 @@ export default function App() {
               </span>
               {currentFolder && currentFolder.unread > 0 && !searchResults && <span>{currentFolder.unread} ungelesen</span>}
               {selectedSummary && <span>1 ausgewählt</span>}
+              {snoozedUntil != null && <span>Erscheint wieder: {formatWhen(new Date(snoozedUntil * 1000))}</span>}
             </>
           )}
           <span className="statusbar-spacer" />
@@ -1003,7 +1372,17 @@ export default function App() {
           accounts={accounts}
           onToast={toast}
           onDraftsChanged={loadDrafts}
+          onQueueSend={queueSend}
           onClose={() => setComposer(null)}
+        />
+      )}
+
+      {identitiesFor && (
+        <IdentitiesDialog
+          account={identitiesFor}
+          onClose={() => setIdentitiesFor(null)}
+          onChanged={() => undefined}
+          onToast={toast}
         />
       )}
 
@@ -1022,6 +1401,22 @@ export default function App() {
       )}
 
       <div className="toasts" aria-live="polite">
+        {pending.map((p) => {
+          const left = Math.max(0, Math.ceil((p.sendAt - Date.now()) / 1000));
+          return (
+            <div key={p.id} className="toast glass-float send-pending">
+              <span className="grow">
+                „{p.draft.subject.trim() || "(Kein Betreff)"}“ wird in {left} s gesendet
+              </span>
+              <button className="link-btn" onClick={() => undoSend(p)}>
+                Rückgängig
+              </button>
+              <button className="link-btn" onClick={() => sendPendingNow(p)}>
+                Jetzt senden
+              </button>
+            </div>
+          );
+        })}
         {toasts.map((t) => (
           <div key={t.id} className={`toast glass-float ${t.kind}`}>
             {t.text}

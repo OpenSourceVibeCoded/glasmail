@@ -101,7 +101,7 @@ cargo clippy --all-targets -- -D warnings           # lints
 | Reply, reply all, forward (incl. original attachments), new message, sending via SMTP | implemented |
 | Storing sent mail in the "Sent" folder via IMAP APPEND (not for Gmail, where the server does it) | implemented |
 | Local drafts (saved automatically) | implemented, **local only**, not synced with the server's Drafts folder |
-| Search by sender, subject and content | implemented, **local** over messages already loaded (content only if the message has been loaded) |
+| Search by sender, subject and content | implemented, **local** over messages already loaded (content only if the message has been loaded). Understands simple German phrases such as „die Rechnung von letzter Woche“ (rule-based, no AI; only on `main`) |
 | Viewing attachments and saving them via the Windows save dialog; attaching files | implemented |
 | Displaying HTML mail safely, external images only on click | implemented |
 | Light/dark mode; frameless window with custom title bar; Acrylic background (Windows 11 from build 22523, otherwise Mica, or opaque on Windows 10); Windows accent color | implemented. The Snap Layouts flyout on hovering the maximize button is missing with the custom title bar; Win+arrow keys and dragging to the screen edge work. |
@@ -118,8 +118,26 @@ cargo clippy --all-targets -- -D warnings           # lints
 | Calendar/contacts via CalDAV/CardDAV for IMAP accounts (iCloud, GMX, other servers) | implemented on `main`, **not in any release yet** (marked "Coming soon" in 0.2.0); **tested against a local Radicale server, not yet against iCloud or GMX** (see "Calendar and contacts via CalDAV/CardDAV") |
 | Calendar/contacts for Gmail accounts | **Coming soon** – marked as such in the interface, not implemented |
 | Microsoft 365 / Outlook.com (Microsoft Graph, OAuth) | **Coming soon** – visible in the wizard but not selectable |
-| Multiple selection in the list, rules, signatures | not implemented |
+| Snooze, undo send, attachments overview, newsletters & senders, local rules, quick actions, privacy overview, identities & signatures, favourites | implemented on `main`, **not in any release yet**; checked only with sample data and automated tests, not yet against real mailboxes (see “Local convenience features”) |
+| Multiple selection in the list | not implemented |
 | Code signing of the installers | not set up (SmartScreen warns on first launch) |
+
+## Local convenience features
+
+All of the following features store and process their data only in the local database on this PC. Actions that affect the server (move, mark as read, delete) are carried out exactly as if done by hand.
+
+| Feature | Behaviour and limits |
+|---|---|
+| Snooze | Hides a message in Glasmail only; at the chosen time it reappears as unread. The message is unchanged on the server, so other mail apps keep showing it. If Glasmail is closed at that time, the message reappears on the next start. |
+| Undo send | The message is first saved as a local draft and only sent after the configured delay (off, 5, 10, 20 or 30 s; default 10 s). “Rückgängig” (undo) reopens it in the editor. If Glasmail is closed during the delay, nothing is sent and the message stays under “Lokale Entwürfe”. |
+| Attachments (Ctrl+4) | List of attachments across all accounts, filterable by file type, account, person and text, with a jump to the message. IMAP accounts: indexed from BODYSTRUCTURE during sync. Exchange accounts: only once the message body has been loaded. Trash and junk are excluded. |
+| Newsletters & rules | Newsletters are recognised by the `List-Unsubscribe`/`List-Id` headers. “Abmelden” (unsubscribe) opens the given unsubscribe page (`https:` only) in the browser or prepares an unsubscribe email that is only sent when you click “Senden”; there is no automatic unsubscribe request in the background. Muting marks new messages from the sender as read, blocking moves them to junk. |
+| Local rules | “If sender/recipient/subject/domain … then read/flag/move/archive/junk/trash”. Applied to new messages in the inbox **only while Glasmail is running**, and can be applied to the inbox by hand. No server-side filters (Sieve or similar). |
+| Quick actions | Up to four actions (archive, read, flag, move, delete, snooze) when hovering a message, chosen under “Ansicht”; optionally with single keys. |
+| Privacy overview | Shows per message: remote images, likely tracking pixels, links whose target differs from the shown text, URL shorteners, IP addresses or punycode, tracking parameters, the SPF/DKIM/DMARC results of the receiving server and risky attachment types. Heuristic and without network access; not a virus scanner. |
+| Identities & signatures | Several sender addresses per account, each with its own signature (account menu → “Identitäten & Signaturen…”). The mail server must allow sending with that address (alias or “send as”), otherwise it rejects the message. |
+| Favourites | Mark important senders with the star in the reading pane; the sidebar then opens all messages from and to that person as well as their attachments. |
+| Natural-language search | Rule-based interpretation of German phrases (e.g. „gestern“, „letzte Woche“, „im März“, „von Ben“, „mit PDF“, „ungelesen“); the recognised interpretation is shown above the results. No AI, everything local. |
 
 ## Providers
 
@@ -242,11 +260,13 @@ Network access runs asynchronously on Tauri's tokio runtime. SQLite access runs 
 
 | Shortcut | Action |
 |---|---|
-| Ctrl+1 / Ctrl+2 / Ctrl+3 | Mail / Calendar / Contacts |
+| Ctrl+1 / Ctrl+2 / Ctrl+3 / Ctrl+4 | Mail / Calendar / Contacts / Attachments |
 | Ctrl+N | New email |
 | Ctrl+R / Ctrl+Shift+R | Reply / Reply all |
 | Ctrl+F | Forward |
 | Ctrl+Q / Ctrl+U | Mark as read / unread |
+| Ctrl+Shift+G | Flag / unflag |
+| Single keys (optional) | Quick actions, assigned under “Ansicht” |
 | Del | Delete |
 | ↑ / ↓ | Previous / next message |
 | Ctrl+E | Search |

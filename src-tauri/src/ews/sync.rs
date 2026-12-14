@@ -9,7 +9,6 @@ use super::mail::{self, EwsFolder, EwsItem};
 use super::EwsClient;
 use crate::db::{self, AccountRow, BodyUpdate, EmailAddr, Flags, FolderInfo, NewMessage, RemoteFolder};
 use crate::error::{AppError, AppResult};
-use crate::mime;
 use crate::sync::{emit_changed, AppState};
 
 const INITIAL_WINDOW: usize = 300;
@@ -37,7 +36,8 @@ fn folder_path(f: &EwsFolder, by_id: &HashMap<&str, &EwsFolder>, root: &str) -> 
 }
 
 /// Ordnerliste, Zähler und Posteingang abgleichen.
-pub async fn sync_account(app: &AppHandle, state: &AppState, account: &AccountRow) -> AppResult<()> {
+/// Liefert die IDs neu eingetroffener Posteingangsnachrichten (für lokale Regeln).
+pub async fn sync_account(app: &AppHandle, state: &AppState, account: &AccountRow) -> AppResult<Vec<i64>> {
     let c = state.ews.client(account).await?;
     let names: Vec<&str> = mail::DISTINGUISHED.iter().map(|(n, _)| *n).collect();
     let ids = mail::distinguished(&c, &names).await?;
@@ -79,9 +79,9 @@ pub async fn sync_account(app: &AppHandle, state: &AppState, account: &AccountRo
     }
     emit_changed(app, account_id, None);
     if let Some(inbox) = folders.iter().find(|f| f.role.as_deref() == Some("inbox")) {
-        sync_folder_messages(app, state, &c, account_id, inbox, false).await?;
+        return sync_folder_messages(app, state, &c, account_id, inbox, false).await;
     }
-    Ok(())
+    Ok(vec![])
 }
 
 pub async fn sync_folder(
@@ -90,7 +90,7 @@ pub async fn sync_folder(
     account: &AccountRow,
     folder: &FolderInfo,
     older: bool,
-) -> AppResult<()> {
+) -> AppResult<Vec<i64>> {
     let c = state.ews.client(account).await?;
     sync_folder_messages(app, state, &c, account.id, folder, older).await
 }
@@ -121,6 +121,8 @@ fn to_new_message(i: &EwsItem, uid: u32) -> NewMessage {
         size: i.size,
         flags: flags_of(i),
         has_attachments: i.has_attachments,
+        list: Default::default(),
+        attachments: None,
     }
 }
 
@@ -131,9 +133,11 @@ async fn sync_folder_messages(
     account_id: i64,
     folder: &FolderInfo,
     older: bool,
-) -> AppResult<()> {
+) -> AppResult<Vec<i64>> {
     let fid = folder.id;
-    let Some(rid) = folder.remote_id.clone() else { return Ok(()) };
+    let Some(rid) = folder.remote_id.clone() else { return Ok(vec![]) };
+    let rules_apply = folder.role.as_deref() == Some("inbox") && folder.last_sync.is_some() && !older;
+    let mut new_ids = Vec::new();
     let local = state.db.call(move |db| db::folder_remote_state(db, fid)).await?;
 
     // 1. Neueste N Elemente vom Server (bzw. so viele wie lokal schon vorhanden, plus ältere)
@@ -192,7 +196,10 @@ async fn sync_folder_messages(
                 m
             })
             .collect();
-        state.db.call(move |db| db::insert_messages(db, account_id, fid, &msgs)).await?;
+        let ids = state.db.call(move |db| db::insert_messages(db, account_id, fid, &msgs)).await?;
+        if rules_apply {
+            new_ids.extend(ids);
+        }
         emit_changed(app, account_id, Some(fid));
     }
 
@@ -213,11 +220,7 @@ async fn sync_folder_messages(
             let updates: Vec<BodyUpdate> = chunk
                 .iter()
                 .zip(bodies)
-                .filter_map(|((uid, _), raw)| {
-                    let raw = raw?;
-                    let (text, preview, has_att) = mime::text_and_preview(&raw);
-                    Some(BodyUpdate { uid: *uid, raw, body_text: text, preview, has_attachments: has_att })
-                })
+                .filter_map(|((uid, _), raw)| Some(BodyUpdate::from_raw(*uid, raw?)))
                 .collect();
             state.db.call(move |db| db::store_bodies(db, fid, &updates)).await?;
             emit_changed(app, account_id, Some(fid));
@@ -237,7 +240,7 @@ async fn sync_folder_messages(
         })
         .await?;
     emit_changed(app, account_id, Some(fid));
-    Ok(())
+    Ok(new_ids)
 }
 
 /// Lädt das MIME einer Nachricht (None: auf dem Server nicht mehr vorhanden).

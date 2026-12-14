@@ -25,6 +25,8 @@ const FLAG_CHUNK: usize = 500;
 /// Vollständig vorgeladene Nachrichten (für Vorschau und Suche) pro Abgleich und Maximalgröße.
 const PREFETCH_BODIES: u32 = 60;
 const PREFETCH_MAX_SIZE: u32 = 256 * 1024;
+/// Höchstzahl Nachrichten pro Abgleich, deren Anhangsliste per BODYSTRUCTURE nachgetragen wird
+const STRUCTURE_BATCH: u32 = 300;
 
 pub struct AppState {
     pub db: Db,
@@ -177,11 +179,14 @@ pub async fn sync_account(app: &AppHandle, account_id: i64) -> AppResult<()> {
 async fn sync_account_inner(app: &AppHandle, state: &AppState, account_id: i64) -> AppResult<()> {
     let account = account(state, account_id).await?;
     if account.kind == db::AccountKind::Ews {
-        return crate::ews::sync::sync_account(app, state, &account)
+        let new = crate::ews::sync::sync_account(app, state, &account)
             .await
-            .map_err(|e| with_provider_hint(e, &account.provider, account.auth_kind));
+            .map_err(|e| with_provider_hint(e, &account.provider, account.auth_kind))?;
+        crate::rules::apply_to_new(app, account_id, new).await;
+        return Ok(());
     }
     let mut guard = checkout(state, &account).await?;
+    let mut new_in_inbox = Vec::new();
     let res = async {
         let c = conn(&mut guard)?;
         let remote = c.list_folders().await?;
@@ -195,12 +200,15 @@ async fn sync_account_inner(app: &AppHandle, state: &AppState, account_id: i64) 
         }
         emit_changed(app, account_id, None);
         if let Some(inbox) = folders.iter().find(|f| f.role.as_deref() == Some("inbox")) {
-            sync_messages(app, state, c, account_id, inbox, false).await?;
+            new_in_inbox = sync_messages(app, state, c, account_id, inbox, false).await?;
         }
         Ok(())
     }
     .await;
-    drop_on_err(&mut guard, res)
+    drop_on_err(&mut guard, res)?;
+    drop(guard); // Regeln brauchen die Verbindung selbst
+    crate::rules::apply_to_new(app, account_id, new_in_inbox).await;
+    Ok(())
 }
 
 /// Einen Ordner abgleichen; mit `older = true` werden ältere Nachrichten nachgeladen.
@@ -211,16 +219,19 @@ pub async fn sync_folder(app: &AppHandle, folder_id: i64, older: bool) -> AppRes
         return Ok(());
     }
     let account = account(&state, folder.account_id).await?;
-    if account.kind == db::AccountKind::Ews {
-        return crate::ews::sync::sync_folder(app, &state, &account, &folder, older).await;
-    }
-    let mut guard = checkout(&state, &account).await?;
-    let res = async {
-        let c = conn(&mut guard)?;
-        sync_messages(app, &state, c, account.id, &folder, older).await
-    }
-    .await;
-    drop_on_err(&mut guard, res)
+    let new = if account.kind == db::AccountKind::Ews {
+        crate::ews::sync::sync_folder(app, &state, &account, &folder, older).await?
+    } else {
+        let mut guard = checkout(&state, &account).await?;
+        let res = async {
+            let c = conn(&mut guard)?;
+            sync_messages(app, &state, c, account.id, &folder, older).await
+        }
+        .await;
+        drop_on_err(&mut guard, res)?
+    };
+    crate::rules::apply_to_new(app, account.id, new).await;
+    Ok(())
 }
 
 async fn sync_messages(
@@ -230,8 +241,11 @@ async fn sync_messages(
     account_id: i64,
     folder: &FolderInfo,
     older: bool,
-) -> AppResult<()> {
+) -> AppResult<Vec<i64>> {
     let folder_id = folder.id;
+    // Regeln gelten für neu eingetroffene Nachrichten im Posteingang, nicht für den Erstimport.
+    let rules_apply = folder.role.as_deref() == Some("inbox") && folder.last_sync.is_some() && !older;
+    let mut new_ids = Vec::new();
     let sel = c.select(&folder.name).await?;
     if folder.uidvalidity.is_some() && folder.uidvalidity != Some(sel.uidvalidity) {
         log::info!("UIDVALIDITY von Ordner {folder_id} geändert, lokaler Bestand wird neu aufgebaut");
@@ -283,10 +297,15 @@ async fn sync_messages(
                     size: f.size,
                     flags: f.flags,
                     has_attachments: h.multipart_mixed,
+                    list: h.list,
+                    attachments: f.attachments,
                 }
             })
             .collect();
-        state.db.call(move |db| db::insert_messages(db, account_id, folder_id, &msgs)).await?;
+        let ids = state.db.call(move |db| db::insert_messages(db, account_id, folder_id, &msgs)).await?;
+        if rules_apply {
+            new_ids.extend(ids);
+        }
         emit_changed(app, account_id, Some(folder_id));
     }
 
@@ -309,15 +328,16 @@ async fn sync_messages(
         .await?;
     for chunk in need_body.chunks(20) {
         let bodies = c.fetch_bodies(chunk).await?;
-        let updates: Vec<BodyUpdate> = bodies
-            .into_iter()
-            .map(|(uid, raw)| {
-                let (text, preview, has_att) = mime::text_and_preview(&raw);
-                BodyUpdate { uid, raw, body_text: text, preview, has_attachments: has_att }
-            })
-            .collect();
+        let updates: Vec<BodyUpdate> = bodies.into_iter().map(|(uid, raw)| BodyUpdate::from_raw(uid, raw)).collect();
         state.db.call(move |db| db::store_bodies(db, folder_id, &updates)).await?;
         emit_changed(app, account_id, Some(folder_id));
+    }
+
+    // Anhangsverzeichnis für ältere Nachrichten ohne geladenen Inhalt nachtragen (nur Struktur, kein Download).
+    let need_structure = state.db.call(move |db| db::uids_without_attachment_index(db, folder_id, STRUCTURE_BATCH)).await?;
+    for chunk in need_structure.chunks(HEADER_CHUNK) {
+        let items = c.fetch_structure(chunk).await?;
+        state.db.call(move |db| db::store_attachment_index(db, folder_id, &items)).await?;
     }
 
     // Zähler: Gesamt aus der UID-Liste, Ungelesene per Suche.
@@ -332,7 +352,7 @@ async fn sync_messages(
         })
         .await?;
     emit_changed(app, account_id, Some(folder_id));
-    Ok(())
+    Ok(new_ids)
 }
 
 /// Liefert die Rohnachricht; lädt sie bei Bedarf vom Server.
@@ -367,15 +387,9 @@ pub async fn load_raw(app: &AppHandle, message_id: i64) -> AppResult<Vec<u8>> {
         emit_changed(app, account.id, Some(fid));
         return Err(AppError::NotFound("Die Nachricht ist auf dem Server nicht mehr vorhanden.".into()));
     };
-    let (text, preview, has_att) = mime::text_and_preview(&raw);
     let fid = folder.id;
-    let raw_clone = raw.clone();
-    state
-        .db
-        .call(move |db| {
-            db::store_bodies(db, fid, &[BodyUpdate { uid, raw: raw_clone, body_text: text, preview, has_attachments: has_att }])
-        })
-        .await?;
+    let update = BodyUpdate::from_raw(uid, raw.clone());
+    state.db.call(move |db| db::store_bodies(db, fid, &[update])).await?;
     Ok(raw)
 }
 

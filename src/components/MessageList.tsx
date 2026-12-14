@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Archive,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
   ChevronDown,
   ChevronRight,
+  Clock,
   Filter,
+  FolderInput,
   Inbox,
   LoaderCircle,
   Mail,
@@ -14,6 +17,7 @@ import {
   Reply,
   SearchX,
   Star,
+  Trash2,
   TriangleAlert,
 } from "lucide-react";
 import type { Draft, MessageSummary } from "../types";
@@ -29,6 +33,8 @@ import {
   FolderView,
   LayoutSettings,
   ListFilter,
+  QUICK_ACTIONS,
+  QuickAction,
   Row,
   SORT_LABELS,
   SortKey,
@@ -61,6 +67,60 @@ interface Props {
   onColWidth: (id: ColumnId, width: number) => void;
   onLoadOlder: () => void;
   onRetry: () => void;
+  /** Schnellaktion beim Überfahren einer Zeile; fehlt sie, werden keine Aktionen gezeigt. */
+  onQuickAction?: (m: MessageSummary, action: QuickAction) => void;
+  /** Leerer Zustand mit eigenem Text (z. B. für „Zurückgestellt“) */
+  emptyText?: string;
+  /** Deutung der Suchanfrage durch die lokale, regelbasierte Suche */
+  searchChips?: string[];
+}
+
+const QA_ICONS: Record<QuickAction, typeof Archive> = {
+  archive: Archive,
+  read: MailOpen,
+  flag: Star,
+  move: FolderInput,
+  delete: Trash2,
+  snooze: Clock,
+};
+
+function QuickActions({
+  m,
+  actions,
+  keys,
+  onAction,
+}: {
+  m: MessageSummary;
+  actions: QuickAction[];
+  keys: Partial<Record<QuickAction, string>>;
+  onAction: (m: MessageSummary, a: QuickAction) => void;
+}) {
+  if (actions.length === 0) return null;
+  return (
+    <span className="quick-actions" onDoubleClick={(e) => e.stopPropagation()}>
+      {actions.map((a) => {
+        const Icon = a === "read" ? (m.seen ? Mail : MailOpen) : QA_ICONS[a];
+        const base = a === "read" ? (m.seen ? "Als ungelesen markieren" : "Als gelesen markieren") : a === "flag" && m.flagged ? "Markierung entfernen" : QUICK_ACTIONS.find((x) => x.id === a)?.label ?? a;
+        const label = keys[a] ? `${base} (${keys[a]!.toUpperCase()})` : base;
+        return (
+          <span
+            key={a}
+            role="button"
+            tabIndex={-1}
+            className={`qa-btn qa-${a} ${a === "flag" && m.flagged ? "on" : ""}`}
+            title={label}
+            aria-label={label}
+            onClick={(e) => {
+              e.stopPropagation();
+              onAction(m, a);
+            }}
+          >
+            <Icon size={14} />
+          </span>
+        );
+      })}
+    </span>
+  );
 }
 
 const SORT_CHOICES: SortKey[] = ["date", "from", "subject", "size", "unread", "flagged", "attachments"];
@@ -164,6 +224,17 @@ export function MessageList(p: Props) {
         </div>
       </header>
 
+      {p.searchActive && p.searchChips && p.searchChips.length > 0 && (
+        <div className="search-chips" title="Regelbasierte Deutung der Eingabe (lokal, ohne KI)">
+          <span className="muted small">Erkannt:</span>
+          {p.searchChips.map((c) => (
+            <span key={c} className="tag">
+              {c}
+            </span>
+          ))}
+        </div>
+      )}
+
       {columns && (
         <div className="col-header" style={{ gridTemplateColumns: gridTemplate }} role="row">
           {visibleCols.map((c) => {
@@ -223,7 +294,9 @@ export function MessageList(p: Props) {
           <div className="state-box">
             {p.searchActive ? <SearchX size={26} /> : <Inbox size={26} />}
             <p>
-              {p.searchActive
+              {p.emptyText
+                ? p.emptyText
+                : p.searchActive
                 ? "Keine Treffer in den bisher geladenen Nachrichten."
                 : p.view.filter !== "all"
                   ? `Keine Nachrichten für den Filter „${FILTER_LABELS[p.view.filter]}“.`
@@ -280,6 +353,9 @@ export function MessageList(p: Props) {
             onDoubleClick: () => p.onOpen(m),
           } as const;
           const cls = `message-row ${selected ? "selected" : ""} ${unread ? "unread" : ""} ${r.depth ? "child" : ""}`;
+          const qa = p.onQuickAction ? (
+            <QuickActions m={m} actions={p.layout.quickActions} keys={p.layout.actionKeys} onAction={p.onQuickAction} />
+          ) : null;
 
           if (columns) {
             return (
@@ -310,6 +386,7 @@ export function MessageList(p: Props) {
                     {c.id === "folder" && <span className="ellipsis">{p.folderName(m.folderId)}</span>}
                   </span>
                 ))}
+                {qa}
               </button>
             );
           }
@@ -342,6 +419,7 @@ export function MessageList(p: Props) {
                 <div className="row-subject">{m.subject || "(Kein Betreff)"}</div>
                 {p.layout.previewLines > 0 && <div className="row-preview">{m.preview || " "}</div>}
               </div>
+              {qa}
             </button>
           );
         })}

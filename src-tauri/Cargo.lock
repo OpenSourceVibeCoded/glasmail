@@ -1602,6 +1602,7 @@ dependencies = [
  "chrono-tz",
  "futures",
  "hmac",
+ "html5ever",
  "iana-time-zone",
  "keyring",
  "lettre",

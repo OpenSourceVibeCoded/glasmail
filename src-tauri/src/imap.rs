@@ -13,7 +13,8 @@ use tokio::net::TcpStream;
 use tokio::sync::{Mutex, OwnedMutexGuard};
 use tokio::time::timeout;
 
-use crate::db::{Flags, RemoteFolder};
+use crate::db::{Flags, IndexedAttachment, RemoteFolder};
+use async_imap::imap_proto::types::{BodyContentCommon, BodyParams, BodyStructure, ContentEncoding};
 use crate::error::{clean_server_text, AppError, AppResult};
 use crate::providers::{Security, ServerConfig};
 use crate::util::{decode_imap_utf7, uid_set};
@@ -180,6 +181,76 @@ pub struct FetchedHeader {
     pub internal_date: Option<i64>,
     pub size: u32,
     pub header: Vec<u8>,
+    /// Anhänge laut BODYSTRUCTURE (None, wenn der Server keine Struktur geliefert hat)
+    pub attachments: Option<Vec<IndexedAttachment>>,
+}
+
+/// Anhänge aus der BODYSTRUCTURE: Teile mit Dateinamen oder „attachment“-Disposition
+/// sowie weitergeleitete Nachrichten. Eingebettete Bilder ohne Namen zählen nicht.
+pub fn attachments_from_structure(bs: &BodyStructure<'_>) -> Vec<IndexedAttachment> {
+    fn param<'a>(p: &'a BodyParams<'_>, key: &str) -> Option<&'a str> {
+        p.as_ref()?.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)).map(|(_, v)| v.as_ref())
+    }
+    fn rfc2231(v: &str) -> String {
+        // charset'lang'percent-encoded
+        let enc = v.splitn(3, '\'').nth(2).unwrap_or(v);
+        let mut bytes = Vec::new();
+        let b = enc.as_bytes();
+        let mut i = 0;
+        while i < b.len() {
+            if b[i] == b'%' && i + 2 < b.len() {
+                if let Ok(x) = u8::from_str_radix(&enc[i + 1..i + 3], 16) {
+                    bytes.push(x);
+                    i += 3;
+                    continue;
+                }
+            }
+            bytes.push(b[i]);
+            i += 1;
+        }
+        String::from_utf8_lossy(&bytes).to_string()
+    }
+    fn name_of(common: &BodyContentCommon<'_>) -> Option<String> {
+        let disp = common.disposition.as_ref().map(|d| &d.params);
+        if let Some(v) = disp.and_then(|p| param(p, "filename*")) {
+            return Some(rfc2231(v));
+        }
+        disp.and_then(|p| param(p, "filename"))
+            .or_else(|| param(&common.ty.params, "name"))
+            .map(crate::mime::decode_header_value)
+            .or_else(|| param(&common.ty.params, "name*").map(rfc2231))
+    }
+    fn walk(bs: &BodyStructure<'_>, out: &mut Vec<IndexedAttachment>, top: bool) {
+        let (common, octets, enc, is_msg) = match bs {
+            BodyStructure::Multipart { bodies, .. } => {
+                for b in bodies {
+                    walk(b, out, false);
+                }
+                return;
+            }
+            BodyStructure::Basic { common, other, .. } | BodyStructure::Text { common, other, .. } => {
+                (common, other.octets, &other.transfer_encoding, false)
+            }
+            BodyStructure::Message { common, other, .. } => (common, other.octets, &other.transfer_encoding, true),
+        };
+        if top {
+            return; // Einteilige Nachricht: der Inhalt selbst ist kein Anhang
+        }
+        let mime = format!("{}/{}", common.ty.ty, common.ty.subtype).to_ascii_lowercase();
+        let attachment_disp = common.disposition.as_ref().is_some_and(|d| d.ty.eq_ignore_ascii_case("attachment"));
+        let name = name_of(common);
+        if name.is_none() && !attachment_disp && !is_msg {
+            return;
+        }
+        let size = if matches!(enc, ContentEncoding::Base64) { octets as u64 * 3 / 4 } else { octets as u64 };
+        let filename = name.unwrap_or_else(|| {
+            if is_msg { "Weitergeleitete Nachricht.eml".into() } else { format!("Anhang {}", out.len() + 1) }
+        });
+        out.push(IndexedAttachment { index: out.len(), filename, mime_type: mime, size });
+    }
+    let mut out = Vec::new();
+    walk(bs, &mut out, true);
+    out
 }
 
 fn flags_of(f: &Fetch) -> Flags {
@@ -287,7 +358,7 @@ impl Conn {
 
     pub async fn fetch_headers(&mut self, uids: &[u32]) -> AppResult<Vec<FetchedHeader>> {
         let fetches = self
-            .uid_fetch(uids, "(UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER])")
+            .uid_fetch(uids, "(UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER] BODYSTRUCTURE)")
             .await?;
         Ok(fetches
             .iter()
@@ -298,8 +369,18 @@ impl Conn {
                     internal_date: f.internal_date().map(|d| d.timestamp()),
                     size: f.size.unwrap_or(0),
                     header: f.header().map(|h| h.to_vec()).unwrap_or_default(),
+                    attachments: f.bodystructure().map(attachments_from_structure),
                 })
             })
+            .collect())
+    }
+
+    /// Nur die Struktur (Anhangsliste) bereits bekannter Nachrichten abrufen.
+    pub async fn fetch_structure(&mut self, uids: &[u32]) -> AppResult<Vec<(u32, Vec<IndexedAttachment>)>> {
+        let fetches = self.uid_fetch(uids, "(UID BODYSTRUCTURE)").await?;
+        Ok(fetches
+            .iter()
+            .filter_map(|f| Some((f.uid?, attachments_from_structure(f.bodystructure()?))))
             .collect())
     }
 
@@ -481,5 +562,23 @@ mod tests {
         assign_roles_by_name(&mut v);
         let roles: Vec<_> = v.iter().map(|x| x.role.clone().unwrap_or_default()).collect();
         assert_eq!(roles, vec!["inbox", "sent", "drafts", "junk", "trash"]);
+    }
+
+    #[test]
+    fn attachments_from_bodystructure() {
+        use async_imap::imap_proto::{parser::parse_response, AttributeValue, Response};
+        let line = b"* 1 FETCH (UID 5 BODYSTRUCTURE ((\"TEXT\" \"PLAIN\" (\"CHARSET\" \"utf-8\") NIL NIL \"7BIT\" 12 1 NIL NIL NIL NIL)(\"APPLICATION\" \"PDF\" (\"NAME\" \"=?UTF-8?Q?R=C3=A9sum=C3=A9.pdf?=\") NIL NIL \"BASE64\" 4000 NIL (\"ATTACHMENT\" (\"FILENAME\" \"=?UTF-8?Q?R=C3=A9sum=C3=A9.pdf?=\")) NIL NIL)(\"IMAGE\" \"PNG\" NIL \"<logo@x>\" NIL \"BASE64\" 400 NIL (\"INLINE\" NIL) NIL NIL)(\"APPLICATION\" \"OCTET-STREAM\" NIL NIL NIL \"BASE64\" 800 NIL (\"ATTACHMENT\" (\"FILENAME*\" \"utf-8''Gr%C3%BC%C3%9Fe.txt\")) NIL NIL) \"MIXED\" (\"BOUNDARY\" \"b\") NIL NIL NIL))\r\n";
+        let (_, resp) = parse_response(line).expect("parse");
+        let Response::Fetch(_, attrs) = resp else { panic!("kein FETCH") };
+        let bs = attrs
+            .iter()
+            .find_map(|a| if let AttributeValue::BodyStructure(b) = a { Some(b) } else { None })
+            .expect("BODYSTRUCTURE");
+        let list = attachments_from_structure(bs);
+        assert_eq!(list.len(), 2, "Text und eingebettetes Bild ohne Namen zählen nicht");
+        assert_eq!(list[0].filename, "Résumé.pdf");
+        assert_eq!(list[0].mime_type, "application/pdf");
+        assert_eq!(list[0].size, 3000);
+        assert_eq!(list[1].filename, "Grüße.txt");
     }
 }

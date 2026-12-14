@@ -167,6 +167,51 @@ ALTER TABLE accounts ADD COLUMN carddav_url TEXT;
 ALTER TABLE accounts ADD COLUMN dav_username TEXT;
 "#;
 
+/// v4: lokale Komfortfunktionen. Alles bleibt auf diesem Gerät.
+/// - Newsletter-Kopfzeilen, „Später erinnern“ (snoozed_until), Anhangsverzeichnis
+/// - lokale Regeln (inkl. stummgeschaltete/blockierte Absender), Identitäten, Favoriten
+const SCHEMA_V4: &str = r#"
+ALTER TABLE messages ADD COLUMN list_unsubscribe TEXT;
+ALTER TABLE messages ADD COLUMN list_id TEXT;
+ALTER TABLE messages ADD COLUMN snoozed_until INTEGER;
+ALTER TABLE drafts ADD COLUMN identity_id INTEGER;
+CREATE INDEX idx_messages_snoozed ON messages(snoozed_until) WHERE snoozed_until IS NOT NULL;
+CREATE INDEX idx_messages_from ON messages(from_addr COLLATE NOCASE);
+CREATE TABLE attachments (
+    message_id  INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    idx         INTEGER NOT NULL,
+    filename    TEXT NOT NULL,
+    mime_type   TEXT NOT NULL,
+    size        INTEGER NOT NULL,
+    PRIMARY KEY (message_id, idx)
+);
+CREATE TABLE rules (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id       INTEGER REFERENCES accounts(id) ON DELETE CASCADE,
+    kind             TEXT NOT NULL DEFAULT 'rule',
+    field            TEXT NOT NULL,
+    op               TEXT NOT NULL,
+    value            TEXT NOT NULL,
+    action           TEXT NOT NULL,
+    target_folder_id INTEGER REFERENCES folders(id) ON DELETE SET NULL,
+    enabled          INTEGER NOT NULL DEFAULT 1,
+    created_at       INTEGER NOT NULL
+);
+CREATE TABLE identities (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id  INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    name        TEXT NOT NULL,
+    email       TEXT NOT NULL,
+    signature   TEXT NOT NULL DEFAULT '',
+    is_default  INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE favorites (
+    address     TEXT PRIMARY KEY COLLATE NOCASE,
+    name        TEXT NOT NULL DEFAULT '',
+    created_at  INTEGER NOT NULL
+);
+"#;
+
 fn migrate(conn: &Connection) -> AppResult<()> {
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if version < 1 {
@@ -177,6 +222,9 @@ fn migrate(conn: &Connection) -> AppResult<()> {
     }
     if version < 3 {
         conn.execute_batch(&format!("BEGIN; {SCHEMA_V3} PRAGMA user_version = 3; COMMIT;"))?;
+    }
+    if version < 4 {
+        conn.execute_batch(&format!("BEGIN; {SCHEMA_V4} PRAGMA user_version = 4; COMMIT;"))?;
     }
     Ok(())
 }
@@ -559,7 +607,7 @@ pub struct MessageSummary {
     pub references: Option<String>,
 }
 
-const SUMMARY_COLS: &str = "id, account_id, folder_id, from_name, from_addr, subject, preview, date, seen, flagged, answered, has_attachments, to_json, size, message_id_hdr, in_reply_to, references_hdr";
+pub const SUMMARY_COLS: &str = "id, account_id, folder_id, from_name, from_addr, subject, preview, date, seen, flagged, answered, has_attachments, to_json, size, message_id_hdr, in_reply_to, references_hdr";
 
 fn to_display(json: &str) -> String {
     let list: Vec<EmailAddr> = serde_json::from_str(json).unwrap_or_default();
@@ -569,7 +617,7 @@ fn to_display(json: &str) -> String {
         .join(", ")
 }
 
-fn summary_from_row(r: &Row) -> rusqlite::Result<MessageSummary> {
+pub fn summary_from_row(r: &Row) -> rusqlite::Result<MessageSummary> {
     Ok(MessageSummary {
         id: r.get(0)?,
         account_id: r.get(1)?,
@@ -626,7 +674,7 @@ pub struct ListQuery {
 }
 
 impl ListQuery {
-    fn order_by(&self) -> String {
+    pub fn order_by(&self) -> String {
         let key = match self.sort {
             SortKey::Date => "date",
             SortKey::From => "coalesce(nullif(trim(from_name), ''), from_addr) COLLATE NOCASE",
@@ -643,7 +691,7 @@ impl ListQuery {
         format!("{key} {dir}, date DESC, id DESC")
     }
 
-    fn filter_sql(&self) -> &'static str {
+    pub fn filter_sql(&self) -> &'static str {
         match self.filter {
             ListFilter::All => "1",
             ListFilter::Unread => "seen = 0",
@@ -676,16 +724,42 @@ pub struct NewMessage {
     pub size: u32,
     pub flags: Flags,
     pub has_attachments: bool,
+    pub list: crate::mime::ListHeaders,
+    /// Anhänge laut BODYSTRUCTURE (IMAP); None = unbekannt
+    pub attachments: Option<Vec<IndexedAttachment>>,
 }
 
-pub fn insert_messages(c: &mut Connection, account_id: i64, folder_id: i64, msgs: &[NewMessage]) -> AppResult<()> {
+/// Eintrag im lokalen Anhangsverzeichnis.
+#[derive(Debug, Clone)]
+pub struct IndexedAttachment {
+    pub index: usize,
+    pub filename: String,
+    pub mime_type: String,
+    pub size: u64,
+}
+
+fn replace_attachments(tx: &Connection, message_id: i64, list: &[IndexedAttachment]) -> AppResult<()> {
+    tx.execute("DELETE FROM attachments WHERE message_id = ?1", [message_id])?;
+    let mut stmt = tx.prepare(
+        "INSERT OR REPLACE INTO attachments (message_id, idx, filename, mime_type, size) VALUES (?1, ?2, ?3, ?4, ?5)",
+    )?;
+    for a in list.iter().take(200) {
+        let name: String = a.filename.chars().filter(|c| !c.is_control()).take(300).collect();
+        stmt.execute(params![message_id, a.index as i64, name, a.mime_type, a.size as i64])?;
+    }
+    Ok(())
+}
+
+/// Fügt neue Nachrichten ein und liefert die IDs der tatsächlich neuen Zeilen.
+pub fn insert_messages(c: &mut Connection, account_id: i64, folder_id: i64, msgs: &[NewMessage]) -> AppResult<Vec<i64>> {
     let tx = c.transaction()?;
+    let mut new_ids = Vec::new();
     {
         let mut stmt = tx.prepare(
             "INSERT OR IGNORE INTO messages (account_id, folder_id, uid, message_id_hdr, in_reply_to, references_hdr,
                 from_name, from_addr, to_json, cc_json, subject, date, size, seen, flagged, answered, has_attachments,
-                remote_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+                remote_id, list_unsubscribe, list_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)",
         )?;
         for m in msgs {
             stmt.execute(params![
@@ -705,9 +779,45 @@ pub fn insert_messages(c: &mut Connection, account_id: i64, folder_id: i64, msgs
                 m.flags.seen as i64,
                 m.flags.flagged as i64,
                 m.flags.answered as i64,
-                m.has_attachments as i64,
+                m.attachments.as_ref().map(|a| !a.is_empty()).unwrap_or(m.has_attachments) as i64,
                 m.remote_id,
+                m.list.unsubscribe,
+                m.list.list_id,
             ])?;
+            if tx.changes() > 0 {
+                let id = tx.last_insert_rowid();
+                if let Some(list) = &m.attachments {
+                    replace_attachments(&tx, id, list)?;
+                }
+                new_ids.push(id);
+            }
+        }
+    }
+    tx.commit()?;
+    Ok(new_ids)
+}
+
+/// IMAP-UIDs mit Anhangskennzeichen, aber ohne Einträge im Anhangsverzeichnis.
+pub fn uids_without_attachment_index(c: &Connection, folder_id: i64, limit: u32) -> AppResult<Vec<u32>> {
+    let mut stmt = c.prepare(
+        "SELECT uid FROM messages m WHERE folder_id = ?1 AND has_attachments = 1 AND body_loaded = 0
+           AND NOT EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = m.id)
+         ORDER BY date DESC LIMIT ?2",
+    )?;
+    let rows = stmt.query_map(params![folder_id, limit as i64], |r| r.get::<_, i64>(0))?;
+    Ok(rows.map(|r| r.map(|v| v as u32)).collect::<Result<_, _>>()?)
+}
+
+/// Anhangsliste aus BODYSTRUCTURE für bereits vorhandene Nachrichten speichern.
+pub fn store_attachment_index(c: &mut Connection, folder_id: i64, items: &[(u32, Vec<IndexedAttachment>)]) -> AppResult<()> {
+    let tx = c.transaction()?;
+    for (uid, list) in items {
+        let id: Option<i64> = tx
+            .query_row("SELECT id FROM messages WHERE folder_id = ?1 AND uid = ?2", params![folder_id, *uid as i64], |r| r.get(0))
+            .optional()?;
+        if let Some(id) = id {
+            replace_attachments(&tx, id, list)?;
+            tx.execute("UPDATE messages SET has_attachments = ?2 WHERE id = ?1", params![id, !list.is_empty() as i64])?;
         }
     }
     tx.commit()?;
@@ -795,24 +905,56 @@ pub struct BodyUpdate {
     pub body_text: String,
     pub preview: String,
     pub has_attachments: bool,
+    pub attachments: Vec<IndexedAttachment>,
+    pub list: crate::mime::ListHeaders,
+}
+
+impl BodyUpdate {
+    pub fn from_raw(uid: u32, raw: Vec<u8>) -> Self {
+        let b = crate::mime::body_index(&raw);
+        BodyUpdate {
+            uid,
+            body_text: b.text,
+            preview: b.preview,
+            has_attachments: !b.attachments.is_empty(),
+            attachments: b
+                .attachments
+                .into_iter()
+                .map(|a| IndexedAttachment { index: a.index, filename: a.filename, mime_type: a.mime_type, size: a.size as u64 })
+                .collect(),
+            list: b.list,
+            raw,
+        }
+    }
 }
 
 pub fn store_bodies(c: &mut Connection, folder_id: i64, bodies: &[BodyUpdate]) -> AppResult<()> {
     let tx = c.transaction()?;
     {
         let mut stmt = tx.prepare(
-            "UPDATE messages SET raw = ?3, body_text = ?4, preview = ?5, has_attachments = ?6, body_loaded = 1
-             WHERE folder_id = ?1 AND uid = ?2",
+            "UPDATE messages SET raw = ?3, body_text = ?4, preview = ?5, has_attachments = ?6, body_loaded = 1,
+               list_unsubscribe = coalesce(?7, list_unsubscribe), list_id = coalesce(?8, list_id)
+             WHERE folder_id = ?1 AND uid = ?2 RETURNING id",
         )?;
         for b in bodies {
-            stmt.execute(params![
-                folder_id,
-                b.uid as i64,
-                b.raw,
-                b.body_text,
-                b.preview,
-                b.has_attachments as i64
-            ])?;
+            let id: Option<i64> = stmt
+                .query_row(
+                    params![
+                        folder_id,
+                        b.uid as i64,
+                        b.raw,
+                        b.body_text,
+                        b.preview,
+                        b.has_attachments as i64,
+                        b.list.unsubscribe,
+                        b.list.list_id
+                    ],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if let Some(id) = id {
+                replace_attachments(&tx, id, &b.attachments)?;
+            }
         }
     }
     tx.commit()?;
@@ -827,7 +969,7 @@ pub fn list_messages(
     limit: u32,
 ) -> AppResult<Vec<MessageSummary>> {
     let sql = format!(
-        "SELECT {SUMMARY_COLS} FROM messages WHERE folder_id = ?1 AND {} ORDER BY {} LIMIT ?2 OFFSET ?3",
+        "SELECT {SUMMARY_COLS} FROM messages WHERE folder_id = ?1 AND snoozed_until IS NULL AND {} ORDER BY {} LIMIT ?2 OFFSET ?3",
         q.filter_sql(),
         q.order_by()
     );
@@ -837,43 +979,17 @@ pub fn list_messages(
 }
 
 pub fn count_messages(c: &Connection, folder_id: i64) -> AppResult<i64> {
-    Ok(c.query_row("SELECT COUNT(*) FROM messages WHERE folder_id = ?1", [folder_id], |r| r.get(0))?)
+    Ok(c.query_row("SELECT COUNT(*) FROM messages WHERE folder_id = ?1 AND snoozed_until IS NULL", [folder_id], |r| r.get(0))?)
 }
 
 /// Anzahl der lokal vorhandenen Nachrichten eines Ordners, auf die der Filter passt.
 pub fn count_matching(c: &Connection, folder_id: i64, q: &ListQuery) -> AppResult<i64> {
-    let sql = format!("SELECT COUNT(*) FROM messages WHERE folder_id = ?1 AND {}", q.filter_sql());
+    let sql = format!("SELECT COUNT(*) FROM messages WHERE folder_id = ?1 AND snoozed_until IS NULL AND {}", q.filter_sql());
     Ok(c.query_row(&sql, [folder_id], |r| r.get(0))?)
 }
 
-fn escape_like(s: &str) -> String {
+pub fn escape_like(s: &str) -> String {
     s.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
-}
-
-/// Lokale Suche über Absender, Betreff und (bereits geladenen) Inhalt.
-pub fn search_messages(
-    c: &Connection,
-    query: &str,
-    account_id: Option<i64>,
-    folder_id: Option<i64>,
-    q: &ListQuery,
-    limit: u32,
-) -> AppResult<Vec<MessageSummary>> {
-    let pattern = format!("%{}%", escape_like(query.trim()));
-    let sql = format!(
-        "SELECT {SUMMARY_COLS} FROM messages
-         WHERE (?2 IS NULL OR account_id = ?2) AND (?3 IS NULL OR folder_id = ?3)
-           AND (from_name LIKE ?1 ESCAPE '\\' OR from_addr LIKE ?1 ESCAPE '\\'
-                OR subject LIKE ?1 ESCAPE '\\' OR preview LIKE ?1 ESCAPE '\\'
-                OR body_text LIKE ?1 ESCAPE '\\')
-           AND {}
-         ORDER BY {} LIMIT ?4",
-        q.filter_sql(),
-        q.order_by()
-    );
-    let mut stmt = c.prepare(&sql)?;
-    let rows = stmt.query_map(params![pattern, account_id, folder_id, limit as i64], summary_from_row)?;
-    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 #[derive(Debug, Clone)]
@@ -935,6 +1051,44 @@ pub fn set_seen_local(c: &Connection, ids: &[i64], seen: bool) -> AppResult<()> 
     Ok(())
 }
 
+pub fn set_flagged_local(c: &Connection, ids: &[i64], flagged: bool) -> AppResult<()> {
+    for id in ids {
+        c.execute("UPDATE messages SET flagged = ?2 WHERE id = ?1", params![id, flagged as i64])?;
+    }
+    Ok(())
+}
+
+/// Suche nach der Deutung aus `nlsearch` (Alias `m`).
+pub fn smart_search(
+    c: &Connection,
+    spec: &crate::nlsearch::SearchSpec,
+    account_id: Option<i64>,
+    folder_id: Option<i64>,
+    q: &ListQuery,
+    limit: u32,
+) -> AppResult<Vec<MessageSummary>> {
+    let (cond, mut p) = crate::nlsearch::where_clause(spec);
+    let n = p.len();
+    p.push(rusqlite::types::Value::from(account_id));
+    p.push(rusqlite::types::Value::from(folder_id));
+    p.push(rusqlite::types::Value::Integer(limit as i64));
+    let cols = SUMMARY_COLS.split(", ").map(|col| format!("m.{col}")).collect::<Vec<_>>().join(", ");
+    let order = q.order_by();
+    let sql = format!(
+        "SELECT {cols} FROM messages m
+         WHERE (?{a} IS NULL OR m.account_id = ?{a}) AND (?{f} IS NULL OR m.folder_id = ?{f})
+           AND {cond} AND {filter}
+         ORDER BY {order} LIMIT ?{l}",
+        a = n + 1,
+        f = n + 2,
+        l = n + 3,
+        filter = q.filter_sql(),
+    );
+    let mut stmt = c.prepare(&sql)?;
+    let rows = stmt.query_map(rusqlite::params_from_iter(p.iter()), summary_from_row)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
 pub fn set_answered_local(c: &Connection, id: i64) -> AppResult<()> {
     c.execute("UPDATE messages SET answered = 1 WHERE id = ?1", [id])?;
     Ok(())
@@ -986,6 +1140,9 @@ pub struct Draft {
     pub attachments: Vec<String>,
     #[serde(default)]
     pub updated_at: i64,
+    /// Absenderidentität (Tabelle identities); None = Hauptadresse des Kontos
+    #[serde(default)]
+    pub identity_id: Option<i64>,
 }
 
 pub fn save_draft(c: &Connection, d: &Draft) -> AppResult<i64> {
@@ -994,10 +1151,11 @@ pub fn save_draft(c: &Connection, d: &Draft) -> AppResult<i64> {
         Some(id) => {
             let n = c.execute(
                 "UPDATE drafts SET account_id=?2, to_field=?3, cc_field=?4, bcc_field=?5, subject=?6, body=?7,
-                   in_reply_to=?8, references_hdr=?9, reply_to_message_id=?10, attachments_json=?11, updated_at=?12
+                   in_reply_to=?8, references_hdr=?9, reply_to_message_id=?10, attachments_json=?11, updated_at=?12,
+                   identity_id=?13
                  WHERE id=?1",
                 params![id, d.account_id, d.to, d.cc, d.bcc, d.subject, d.body, d.in_reply_to, d.references,
-                        d.reply_to_message_id, atts, now()],
+                        d.reply_to_message_id, atts, now(), d.identity_id],
             )?;
             if n == 0 {
                 return Err(AppError::NotFound("Entwurf".into()));
@@ -1007,10 +1165,10 @@ pub fn save_draft(c: &Connection, d: &Draft) -> AppResult<i64> {
         None => {
             c.execute(
                 "INSERT INTO drafts (account_id, to_field, cc_field, bcc_field, subject, body, in_reply_to,
-                   references_hdr, reply_to_message_id, attachments_json, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                   references_hdr, reply_to_message_id, attachments_json, updated_at, identity_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
                 params![d.account_id, d.to, d.cc, d.bcc, d.subject, d.body, d.in_reply_to, d.references,
-                        d.reply_to_message_id, atts, now()],
+                        d.reply_to_message_id, atts, now(), d.identity_id],
             )?;
             Ok(c.last_insert_rowid())
         }
@@ -1032,6 +1190,7 @@ fn draft_from_row(r: &Row) -> rusqlite::Result<Draft> {
         reply_to_message_id: r.get("reply_to_message_id")?,
         attachments: serde_json::from_str(&atts).unwrap_or_default(),
         updated_at: r.get("updated_at")?,
+        identity_id: r.get("identity_id")?,
     })
 }
 
@@ -1110,14 +1269,53 @@ mod tests {
                 size: 10,
                 flags: Flags::default(),
                 has_attachments: false,
+                list: Default::default(),
+                attachments: None,
             };
-            insert_messages(c, a1, f1, &[msg(1), msg(2)])?;
+            let mut with_pdf = msg(1);
+            with_pdf.attachments = Some(vec![IndexedAttachment {
+                index: 0,
+                filename: "Angebot.pdf".into(),
+                mime_type: "application/pdf".into(),
+                size: 1000,
+            }]);
+            let mut newsletter = msg(2);
+            newsletter.list = crate::mime::ListHeaders {
+                unsubscribe: Some("<https://y.z/u>".into()),
+                list_id: Some("news.y.z".into()),
+            };
+            let ids = insert_messages(c, a1, f1, &[with_pdf, newsletter])?;
+            assert_eq!(ids.len(), 2);
+            assert!(insert_messages(c, a1, f1, &[msg(1)])?.is_empty(), "Doppelte UIDs sind nicht neu");
             insert_messages(c, a2, f2, &[msg(1)])?;
             assert_eq!(count_messages(c, f1)?, 2);
             assert_eq!(count_messages(c, f2)?, 1);
             let all = ListQuery::default();
-            assert_eq!(search_messages(c, "100%", Some(a1), None, &all, 10)?.len(), 2);
-            assert_eq!(search_messages(c, "rechnung", None, None, &all, 10)?.len(), 3);
+            let now = chrono::Local::now();
+            let search = |c: &Connection, q: &str, a: Option<i64>| {
+                smart_search(c, &crate::nlsearch::parse(q, now), a, None, &all, 10).map(|v| v.len())
+            };
+            assert_eq!(search(c, "100%", Some(a1))?, 2);
+            assert_eq!(search(c, "rechnung", None)?, 3);
+            assert_eq!(search(c, "pdf", None)?, 1);
+            assert_eq!(search(c, "angebot", None)?, 1, "Dateinamen werden mit durchsucht");
+
+            // Anhangsverzeichnis und Newsletter
+            let att = crate::store::list_attachments(
+                c,
+                &crate::store::AttachmentQuery { account_id: None, address: None, text: None, kind: Some("pdf"), limit: 10 },
+            )?;
+            assert_eq!(att.len(), 1);
+            assert_eq!(att[0].filename, "Angebot.pdf");
+            assert_eq!(crate::store::newsletters(c)?.len(), 1);
+
+            // Zurückgestellte Nachrichten verschwinden aus Liste und Suche
+            crate::store::set_snooze(c, &[ids[0]], Some(now.timestamp() + 3600))?;
+            assert_eq!(count_messages(c, f1)?, 1);
+            assert_eq!(search(c, "rechnung", Some(a1))?, 1);
+            assert_eq!(crate::store::list_snoozed(c)?.len(), 1);
+            assert!(crate::store::due_snoozes(c, now.timestamp())?.is_empty());
+            assert_eq!(crate::store::due_snoozes(c, now.timestamp() + 7200)?.len(), 1);
 
             delete_account(c, a1)?;
             assert_eq!(count_messages(c, f1)?, 0, "Kaskadierendes Löschen");
@@ -1157,6 +1355,8 @@ mod tests {
                 size,
                 flags: Flags { seen, flagged, ..Flags::default() },
                 has_attachments: uid == 2,
+                list: Default::default(),
+                attachments: None,
             };
             insert_messages(
                 c,
