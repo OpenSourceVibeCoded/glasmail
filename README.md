@@ -97,7 +97,7 @@ cargo clippy --all-targets -- -D warnings           # Lints
 | Antworten, Allen antworten, Weiterleiten (inkl. Originalanhängen), neue Nachricht, Versand per SMTP | implementiert |
 | Ablage gesendeter Mails im Ordner „Gesendet“ per IMAP APPEND (nicht bei Gmail, das macht der Server selbst) | implementiert |
 | Lokale Entwürfe (automatisch gespeichert) | implementiert, **nur lokal**, kein Abgleich mit dem Entwürfe-Ordner des Servers |
-| Suche nach Absender, Betreff und Inhalt | implementiert, **lokal** über bereits geladene Nachrichten (Inhalt nur, wenn die Nachricht geladen wurde) |
+| Suche nach Absender, Betreff und Inhalt | implementiert, **lokal** über bereits geladene Nachrichten (Inhalt nur, wenn die Nachricht geladen wurde). Versteht einfache deutsche Angaben wie „die Rechnung von letzter Woche“ (regelbasiert, keine KI; nur auf `main`) |
 | Anhänge anzeigen und über den Windows-Speichern-Dialog sichern; Dateien anhängen | implementiert |
 | HTML-Mails sicher anzeigen, externe Bilder nur auf Klick | implementiert |
 | Heller/dunkler Modus; rahmenloses Fenster mit eigener Titelleiste; Acrylic-Hintergrund (Windows 11 ab Build 22523, sonst Mica bzw. unter Windows 10 deckend); Windows-Akzentfarbe | implementiert. Die Snap-Layouts beim Überfahren des Maximieren-Knopfs fehlen bei eigener Titelleiste; Win+Pfeiltasten und Ziehen an den Bildschirmrand funktionieren. |
@@ -114,8 +114,26 @@ cargo clippy --all-targets -- -D warnings           # Lints
 | Kalender/Kontakte per CalDAV/CardDAV für IMAP-Konten (iCloud, GMX, andere Server) | implementiert auf `main`, **noch in keinem Release** (in 0.2.0 als „Demnächst“ gekennzeichnet); **gegen einen lokalen Radicale-Server getestet, noch nicht gegen iCloud oder GMX** (siehe „Kalender und Kontakte per CalDAV/CardDAV“) |
 | Kalender/Kontakte für Gmail-Konten | **Demnächst** – in der Oberfläche als solches gekennzeichnet, nicht implementiert |
 | Microsoft 365 / Outlook.com (Microsoft Graph, OAuth) | **Demnächst** – im Assistenten sichtbar, aber nicht auswählbar |
-| Mehrfachauswahl in der Liste, Regeln, Signaturen | nicht implementiert |
+| Später erinnern, Senden rückgängig machen, Anhangsübersicht, Newsletter & Absender, lokale Regeln, Schnellaktionen, Datenschutzübersicht, Identitäten & Signaturen, Favoriten | implementiert auf `main`, **noch in keinem Release**; nur mit Beispieldaten und automatischen Tests geprüft, noch nicht gegen echte Postfächer (siehe „Lokale Komfortfunktionen“) |
+| Mehrfachauswahl in der Liste | nicht implementiert |
 | Code-Signatur der Installer | nicht eingerichtet (SmartScreen warnt beim ersten Start) |
+
+## Lokale Komfortfunktionen
+
+Alle folgenden Funktionen speichern und verarbeiten ihre Daten nur in der lokalen Datenbank auf diesem PC. Aktionen, die den Server betreffen (verschieben, als gelesen markieren, löschen), werden genauso ausgeführt wie von Hand.
+
+| Funktion | Verhalten und Grenzen |
+|---|---|
+| Später erinnern | Blendet eine Nachricht nur in Glasmail aus; zum gewählten Zeitpunkt erscheint sie wieder als ungelesen. Auf dem Server bleibt sie unverändert, andere Mailprogramme zeigen sie weiter an. Ist Glasmail zum Zeitpunkt geschlossen, erscheint sie beim nächsten Start. |
+| Senden rückgängig machen | Die Nachricht wird zuerst als lokaler Entwurf gespeichert und erst nach der eingestellten Wartezeit (Aus, 5, 10, 20 oder 30 s; Standard 10 s) gesendet. „Rückgängig“ öffnet sie wieder im Editor. Wird Glasmail in der Wartezeit beendet, wird sie nicht gesendet und bleibt unter „Lokale Entwürfe“. |
+| Anhänge (Strg+4) | Kontenübergreifende Liste aller Anhänge, nach Dateityp, Konto, Person und Text filterbar, mit Sprung zur Nachricht. IMAP-Konten: verzeichnet über BODYSTRUCTURE beim Abgleich. Exchange-Konten: erst, wenn der Nachrichteninhalt geladen wurde. Papierkorb und Spam sind ausgenommen. |
+| Newsletter & Regeln | Newsletter werden an den Kopfzeilen `List-Unsubscribe`/`List-Id` erkannt. „Abmelden“ öffnet die angegebene Abmeldeseite (nur `https:`) im Browser oder bereitet eine Abmelde-E-Mail vor, die erst nach Klick auf „Senden“ verschickt wird; ein automatischer Abmelde-Aufruf im Hintergrund findet nicht statt. Stummschalten markiert neue Nachrichten des Absenders als gelesen, Blockieren verschiebt sie in den Spam-Ordner. |
+| Lokale Regeln | „Wenn Absender/Empfänger/Betreff/Domain … dann gelesen/markieren/verschieben/archivieren/Spam/Papierkorb“. Gelten für neu eintreffende Nachrichten im Posteingang, **nur solange Glasmail läuft**, und lassen sich von Hand auf den Posteingang anwenden. Keine serverseitigen Filter (Sieve o. ä.). |
+| Schnellaktionen | Bis zu vier Aktionen (Archivieren, Gelesen, Markieren, Verschieben, Löschen, Später) beim Überfahren einer Nachricht, wählbar unter „Ansicht“; optional mit Einzeltasten. |
+| Datenschutzübersicht | Zeigt pro Nachricht externe Bilder, mutmaßliche Zählpixel, Links mit abweichendem Ziel, Linkkürzer, IP-Adressen oder Punycode, Tracking-Parameter, SPF/DKIM/DMARC-Ergebnisse des empfangenden Servers und riskante Anhangstypen. Heuristisch und ohne Netzwerkzugriff; kein Virenscanner. |
+| Identitäten & Signaturen | Mehrere Absenderadressen pro Konto mit eigener Signatur (Kontomenü → „Identitäten & Signaturen…“). Der Mailserver muss das Senden mit der Adresse erlauben (Alias bzw. „Senden als“), sonst lehnt er die Nachricht ab. |
+| Favoriten | Wichtige Absender per Stern im Lesebereich markieren; in der Seitenleiste lassen sich alle Nachrichten von und an die Person sowie ihre Anhänge öffnen. |
+| Suche in natürlicher Sprache | Regelbasierte Deutung deutscher Angaben (z. B. „gestern“, „letzte Woche“, „im März“, „von Ben“, „mit PDF“, „ungelesen“); die erkannte Deutung wird über den Treffern angezeigt. Keine KI, alles lokal. |
 
 ## Anbieter
 

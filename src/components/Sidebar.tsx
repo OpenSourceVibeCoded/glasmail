@@ -3,6 +3,7 @@ import {
   Archive,
   ChevronDown,
   ChevronRight,
+  Clock,
   FileText,
   Folder as FolderIcon,
   HardDrive,
@@ -11,6 +12,9 @@ import {
   LoaderCircle,
   Monitor,
   Moon,
+  Newspaper,
+  Paperclip,
+  PenLine,
   Plus,
   Send,
   Settings,
@@ -20,12 +24,21 @@ import {
   Trash2,
   TriangleAlert,
   UserMinus,
+  X,
 } from "lucide-react";
-import type { Account, Folder, FolderRole } from "../types";
+import type { Account, Favorite, Folder, FolderRole } from "../types";
 import { PROVIDER_LABELS, ROLE_LABELS, ROLE_ORDER } from "../format";
 import { Popover } from "./Popover";
 
-export type Selection = { kind: "folder"; folderId: number; accountId: number } | { kind: "drafts" };
+export type Selection =
+  | { kind: "folder"; folderId: number; accountId: number }
+  | { kind: "drafts" }
+  | { kind: "snoozed" }
+  | { kind: "person"; address: string; name: string }
+  | { kind: "senders" };
+
+/** Wählbare Verzögerung für „Senden rückgängig machen“ (Sekunden, 0 = sofort senden) */
+export const UNDO_DELAYS = [0, 5, 10, 20, 30] as const;
 export type ThemePref = "system" | "light" | "dark";
 
 const ROLE_ICONS: Record<FolderRole, typeof Inbox> = {
@@ -52,6 +65,13 @@ interface Props {
   onAddAccount: () => void;
   onRemoveAccount: (a: Account) => void;
   onTheme: (t: ThemePref) => void;
+  favorites: Favorite[];
+  snoozedCount: number;
+  undoDelay: number;
+  onUndoDelay: (s: number) => void;
+  onIdentities: (a: Account) => void;
+  onFavoriteAttachments: (f: Favorite) => void;
+  onRemoveFavorite: (f: Favorite) => void;
 }
 
 export function folderLabel(f: Folder): string {
@@ -116,6 +136,15 @@ export function Sidebar(p: Props) {
                   <Popover open={menuFor === a.id} onClose={() => setMenuFor(null)} align="right">
                     <div className="menu-caption">{a.email}</div>
                     <button
+                      className="menu-item"
+                      onClick={() => {
+                        setMenuFor(null);
+                        p.onIdentities(a);
+                      }}
+                    >
+                      <PenLine size={15} /> Identitäten &amp; Signaturen…
+                    </button>
+                    <button
                       className="menu-item danger"
                       onClick={() => {
                         setMenuFor(null);
@@ -157,6 +186,43 @@ export function Sidebar(p: Props) {
           );
         })}
 
+        {p.favorites.length > 0 && (
+          <section className="account">
+            <div className="account-head static">
+              <Star size={14} className="muted" />
+              <span className="account-name">Favoriten</span>
+            </div>
+            <ul className="folder-list">
+              {p.favorites.map((f) => {
+                const active = p.selection?.kind === "person" && p.selection.address.toLowerCase() === f.address.toLowerCase();
+                return (
+                  <li key={f.address} className="fav-item">
+                    <button
+                      className={`folder ${active ? "active" : ""}`}
+                      onClick={() => p.onSelect({ kind: "person", address: f.address, name: f.name })}
+                      title={f.address}
+                    >
+                      <span className="fav-initial" aria-hidden>
+                        {(f.name || f.address).trim().charAt(0).toUpperCase()}
+                      </span>
+                      <span className="folder-name">{f.name || f.address}</span>
+                      {f.unread > 0 && <span className="badge">{f.unread > 999 ? "999+" : f.unread}</span>}
+                    </button>
+                    <span className="fav-tools">
+                      <button className="icon-btn tiny" title="Anhänge dieser Person" onClick={() => p.onFavoriteAttachments(f)}>
+                        <Paperclip size={13} />
+                      </button>
+                      <button className="icon-btn tiny" title="Aus Favoriten entfernen" onClick={() => p.onRemoveFavorite(f)}>
+                        <X size={13} />
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
         <section className="account">
           <div className="account-head static">
             <HardDrive size={14} className="muted" />
@@ -173,6 +239,26 @@ export function Sidebar(p: Props) {
                 {p.localDraftCount > 0 && <span className="badge subtle">{p.localDraftCount}</span>}
               </button>
             </li>
+            <li>
+              <button
+                className={`folder ${p.selection?.kind === "snoozed" ? "active" : ""}`}
+                onClick={() => p.onSelect({ kind: "snoozed" })}
+                title="Nachrichten, die später wieder erscheinen"
+              >
+                <Clock size={16} className="folder-icon" />
+                <span className="folder-name">Zurückgestellt</span>
+                {p.snoozedCount > 0 && <span className="badge subtle">{p.snoozedCount}</span>}
+              </button>
+            </li>
+            <li>
+              <button
+                className={`folder ${p.selection?.kind === "senders" ? "active" : ""}`}
+                onClick={() => p.onSelect({ kind: "senders" })}
+              >
+                <Newspaper size={16} className="folder-icon" />
+                <span className="folder-name">Newsletter &amp; Regeln</span>
+              </button>
+            </li>
           </ul>
         </section>
       </div>
@@ -182,7 +268,7 @@ export function Sidebar(p: Props) {
           <Plus size={16} /> Konto hinzufügen
         </button>
         <div className="account-menu-anchor">
-          <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Darstellung">
+          <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Einstellungen" title="Einstellungen">
             {p.theme === "dark" ? <Moon size={16} /> : p.theme === "light" ? <Sun size={16} /> : <Monitor size={16} />}
           </button>
           <Popover open={settingsOpen} onClose={() => setSettingsOpen(false)} align="right" className="up">
@@ -205,6 +291,18 @@ export function Sidebar(p: Props) {
                 <Icon size={15} /> {label}
               </button>
             ))}
+            <div className="menu-caption">Senden rückgängig machen</div>
+            <div className="menu-seg">
+              {UNDO_DELAYS.map((d) => (
+                <button key={d} className={p.undoDelay === d ? "on" : ""} onClick={() => p.onUndoDelay(d)}>
+                  {d === 0 ? "Aus" : `${d} s`}
+                </button>
+              ))}
+            </div>
+            <div className="menu-caption small wrap">
+              Gesendet wird erst nach Ablauf der Zeit. Wird Glasmail vorher beendet, bleibt die Nachricht als lokaler Entwurf
+              liegen und wird nicht gesendet.
+            </div>
             <div className="menu-caption small">Glasmail {p.version}</div>
           </Popover>
         </div>

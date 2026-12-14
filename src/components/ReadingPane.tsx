@@ -1,16 +1,40 @@
 import { Fragment, useEffect, useState } from "react";
-import { Download, FileText, ImageOff, LoaderCircle, Mail, Paperclip, TriangleAlert } from "lucide-react";
+import {
+  Ban,
+  BellOff,
+  Download,
+  FileText,
+  ImageOff,
+  ListFilter,
+  LoaderCircle,
+  Mail,
+  MailMinus,
+  MoreHorizontal,
+  Paperclip,
+  ShieldCheck,
+  Star,
+  TriangleAlert,
+  Undo2,
+} from "lucide-react";
 import { api, errorMessage } from "../api";
 import type { MessageDetail, RenderedHtml } from "../types";
 import { addrFull, addrLabel, formatSize, longDate } from "../format";
 import { Avatar } from "./Avatar";
 import { HtmlFrame } from "./HtmlFrame";
+import { Popover } from "./Popover";
+import { PrivacyPanel } from "./PrivacyPanel";
 
 interface Props {
   messageId: number | null;
   onLoaded: (d: MessageDetail) => void;
   onOpenLink: (href: string) => void;
   onToast: (msg: string, kind?: "info" | "error") => void;
+  /** Kleingeschriebene Adressen der Favoriten */
+  favorites: Set<string>;
+  onToggleFavorite: (address: string, name: string, favorite: boolean) => void;
+  onUnsubscribe: (target: string) => void;
+  onShowSender: (address: string, name: string) => void;
+  onSenderState: (address: string, state: "mute" | "block" | "none") => void;
 }
 
 const URL_RE = /(https?:\/\/[^\s<>"')\]]+)/g;
@@ -39,19 +63,32 @@ function PlainText({ text, onLink }: { text: string; onLink: (href: string) => v
   );
 }
 
-export function ReadingPane({ messageId, onLoaded, onOpenLink, onToast }: Props) {
+export function ReadingPane({
+  messageId,
+  onLoaded,
+  onOpenLink,
+  onToast,
+  favorites,
+  onToggleFavorite,
+  onUnsubscribe,
+  onShowSender,
+  onSenderState,
+}: Props) {
   const [detail, setDetail] = useState<MessageDetail | null>(null);
   const [html, setHtml] = useState<RenderedHtml | null>(null);
   const [allowRemote, setAllowRemote] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<number | null>(null);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [senderMenu, setSenderMenu] = useState(false);
 
   useEffect(() => {
     setDetail(null);
     setHtml(null);
     setAllowRemote(false);
     setError(null);
+    setPrivacyOpen(false);
     if (messageId == null) return;
     let cancelled = false;
     setLoading(true);
@@ -88,7 +125,8 @@ export function ReadingPane({ messageId, onLoaded, onOpenLink, onToast }: Props)
     if (!detail) return;
     setSaving(index);
     try {
-      const path = await api.saveAttachment(detail.id, index);
+      const name = detail.attachments.find((a) => a.index === index)?.filename ?? null;
+      const path = await api.saveAttachment(detail.id, index, name);
       if (path) onToast(`Gespeichert: ${path}`);
     } catch (e) {
       onToast(errorMessage(e), "error");
@@ -96,6 +134,12 @@ export function ReadingPane({ messageId, onLoaded, onOpenLink, onToast }: Props)
       setSaving(null);
     }
   };
+
+  const isFavorite = detail ? favorites.has(detail.from.address.toLowerCase()) : false;
+  const unsubscribeTarget =
+    detail?.unsubscribe.find((u) => u.toLowerCase().startsWith("https://")) ??
+    detail?.unsubscribe.find((u) => u.toLowerCase().startsWith("mailto:")) ??
+    null;
 
   if (messageId == null) {
     return (
@@ -141,8 +185,73 @@ export function ReadingPane({ messageId, onLoaded, onOpenLink, onToast }: Props)
                   <div className="reader-recipients muted">Antwort an: {detail.replyTo.map(addrFull).join(", ")}</div>
                 )}
             </div>
-            <time className="reader-date muted">{longDate(detail.date)}</time>
+            <div className="reader-side">
+              <time className="reader-date muted">{longDate(detail.date)}</time>
+              <div className="reader-actions">
+                {unsubscribeTarget && (
+                  <button
+                    className="pill-btn"
+                    onClick={() => onUnsubscribe(unsubscribeTarget)}
+                    title={
+                      unsubscribeTarget.toLowerCase().startsWith("mailto:")
+                        ? "Öffnet eine vorbereitete Abmelde-E-Mail an den Absender"
+                        : "Öffnet die Abmeldeseite des Absenders im Browser"
+                    }
+                  >
+                    <MailMinus size={13} /> Abmelden
+                  </button>
+                )}
+                <button
+                  className={`icon-btn small ${privacyOpen ? "pressed" : ""}`}
+                  onClick={() => setPrivacyOpen((o) => !o)}
+                  title="Datenschutzübersicht"
+                  aria-pressed={privacyOpen}
+                >
+                  <ShieldCheck size={16} />
+                </button>
+                <button
+                  className={`icon-btn small ${isFavorite ? "fav-on" : ""}`}
+                  onClick={() => onToggleFavorite(detail.from.address, detail.from.name ?? "", !isFavorite)}
+                  title={isFavorite ? "Aus Favoriten entfernen" : "Absender zu Favoriten hinzufügen"}
+                  aria-pressed={isFavorite}
+                  disabled={!detail.from.address}
+                >
+                  <Star size={16} />
+                </button>
+                <div className="account-menu-anchor">
+                  <button className="icon-btn small" onClick={() => setSenderMenu(true)} title="Absender" disabled={!detail.from.address}>
+                    <MoreHorizontal size={16} />
+                  </button>
+                  <Popover open={senderMenu} onClose={() => setSenderMenu(false)} align="right">
+                    <div className="menu-caption">{detail.from.address}</div>
+                    {(
+                      [
+                        ["all", "Alle Nachrichten anzeigen", ListFilter],
+                        ["mute", "Stummschalten (als gelesen markieren)", BellOff],
+                        ["block", "Blockieren (in Spam verschieben)", Ban],
+                        ["none", "Stumm/Blockiert aufheben", Undo2],
+                      ] as const
+                    ).map(([key, label, Icon]) => (
+                      <button
+                        key={key}
+                        className="menu-item"
+                        onClick={() => {
+                          setSenderMenu(false);
+                          if (key === "all") onShowSender(detail.from.address, detail.from.name ?? "");
+                          else onSenderState(detail.from.address, key);
+                        }}
+                      >
+                        <Icon size={15} /> {label}
+                      </button>
+                    ))}
+                    <div className="menu-caption small">Gilt für neue Nachrichten im Posteingang, solange Glasmail läuft.</div>
+                  </Popover>
+                </div>
+              </div>
+            </div>
           </div>
+
+          {privacyOpen && <PrivacyPanel messageId={detail.id} onClose={() => setPrivacyOpen(false)} />}
 
           {detail.attachments.length > 0 && (
             <div className="attachments">

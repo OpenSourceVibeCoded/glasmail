@@ -25,6 +25,18 @@ import type {
   ProviderPreset,
   RenderedHtml,
   SendResult,
+  SearchResult,
+  SnoozedMessage,
+  LocalCounts,
+  AttachmentEntry,
+  AttachmentKind,
+  Newsletter,
+  Rule,
+  RuleInput,
+  Identity,
+  IdentityInput,
+  Favorite,
+  PrivacyReport,
 } from "./types";
 import type { ListFilter, SortKey } from "./view";
 
@@ -71,17 +83,18 @@ export const api = {
   listMessages: (folderId: number, offset: number, limit: number, view: ListQuery) =>
     invoke<MessagePage>("list_messages", { folderId, offset, limit, view }),
   searchMessages: (query: string, accountId: number | null, folderId: number | null, view: ListQuery) =>
-    invoke<MessageSummary[]>("search_messages", { query, accountId, folderId, view }),
+    invoke<SearchResult>("search_messages", { query, accountId, folderId, view }),
   getMessage: (messageId: number) => invoke<MessageDetail>("get_message", { messageId }),
   renderHtml: (messageId: number, allowRemote: boolean) =>
     invoke<RenderedHtml>("render_message_html", { messageId, allowRemote }),
   setSeen: (messageIds: number[], seen: boolean) => invoke<void>("set_seen", { messageIds, seen }),
+  setFlagged: (messageIds: number[], flagged: boolean) => invoke<void>("set_flagged", { messageIds, flagged }),
   moveMessages: (messageIds: number[], targetFolderId: number) =>
     invoke<void>("move_messages", { messageIds, targetFolderId }),
   deleteMessages: (messageIds: number[], permanent: boolean) =>
     invoke<void>("delete_messages", { messageIds, permanent }),
-  saveAttachment: (messageId: number, index: number) =>
-    invoke<string | null>("save_attachment", { messageId, index }),
+  saveAttachment: (messageId: number, index: number, filename: string | null = null) =>
+    invoke<string | null>("save_attachment", { messageId, index, filename }),
 
   pickAttachments: () => invoke<AttachmentRef[]>("pick_attachments"),
   describeAttachments: (references: string[]) => invoke<AttachmentRef[]>("describe_attachments", { references }),
@@ -116,4 +129,28 @@ export const api = {
   deleteContact: (accountId: number, contactId: string) => invoke<void>("delete_contact", { accountId, contactId }),
   searchDirectory: (accountId: number, query: string) =>
     invoke<ContactSummary[]>("search_directory", { accountId, query }),
+
+  // Lokale Komfortfunktionen (alles auf diesem Gerät)
+  snoozeMessages: (messageIds: number[], until: number | null) => invoke<void>("snooze_messages", { messageIds, until }),
+  listSnoozed: () => invoke<SnoozedMessage[]>("list_snoozed"),
+  localCounts: () => invoke<LocalCounts>("local_counts"),
+  listAttachments: (accountId: number | null, address: string | null, text: string | null, kind: AttachmentKind | null) =>
+    invoke<AttachmentEntry[]>("list_attachments", { accountId, address, text, kind }),
+  listNewsletters: () => invoke<Newsletter[]>("list_newsletters"),
+  setSenderState: (address: string, senderState: "mute" | "block" | "none") =>
+    invoke<void>("set_sender_state", { address, senderState }),
+  senderBulkAction: (address: string, action: "read" | "trash" | "archive" | "move", targetFolderId: number | null = null) =>
+    invoke<number>("sender_bulk_action", { address, action, targetFolderId }),
+  listRules: () => invoke<Rule[]>("list_rules"),
+  addRule: (input: RuleInput) => invoke<number>("add_rule", { input }),
+  setRuleEnabled: (ruleId: number, enabled: boolean) => invoke<void>("set_rule_enabled", { ruleId, enabled }),
+  deleteRule: (ruleId: number) => invoke<void>("delete_rule", { ruleId }),
+  applyRulesNow: (accountId: number | null) => invoke<number>("apply_rules_now", { accountId }),
+  listIdentities: () => invoke<Identity[]>("list_identities"),
+  saveIdentity: (input: IdentityInput) => invoke<number>("save_identity", { input }),
+  deleteIdentity: (identityId: number) => invoke<void>("delete_identity", { identityId }),
+  listFavorites: () => invoke<Favorite[]>("list_favorites"),
+  setFavorite: (address: string, name: string, favorite: boolean) => invoke<void>("set_favorite", { address, name, favorite }),
+  messagesForAddress: (address: string) => invoke<MessageSummary[]>("messages_for_address", { address }),
+  privacyReport: (messageId: number) => invoke<PrivacyReport>("privacy_report", { messageId }),
 };

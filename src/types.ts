@@ -119,6 +119,8 @@ export interface MessageDetail {
   text: string | null;
   hasHtml: boolean;
   attachments: AttachmentInfo[];
+  /** Abmeldeziele aus List-Unsubscribe (nur https: und mailto:) */
+  unsubscribe: string[];
 }
 
 export interface RenderedHtml {
@@ -139,6 +141,8 @@ export interface Draft {
   replyToMessageId?: number | null;
   attachments: string[];
   updatedAt?: number;
+  /** Absenderidentität; null = Hauptadresse des Kontos */
+  identityId?: number | null;
 }
 
 export interface AttachmentRef {
@@ -304,4 +308,133 @@ export interface ContactDetail extends ContactFields {
   source: "mailbox" | "directory";
   version: string | null;
   editable: boolean;
+}
+
+// ---------------------------------------------------------------- Lokale Komfortfunktionen
+
+export interface SearchResult {
+  messages: MessageSummary[];
+  /** Erkannte Deutung der Eingabe (Zeitraum, Absender, Anhang …) */
+  interpretation: string[];
+}
+
+export interface SnoozedMessage extends MessageSummary {
+  until: number;
+}
+
+export interface LocalCounts {
+  snoozed: number;
+  unindexedAttachments: number;
+}
+
+export type AttachmentKind =
+  | "pdf"
+  | "image"
+  | "document"
+  | "spreadsheet"
+  | "presentation"
+  | "archive"
+  | "audio"
+  | "video"
+  | "calendar"
+  | "email"
+  | "other";
+
+export interface AttachmentEntry {
+  messageId: number;
+  accountId: number;
+  folderId: number;
+  index: number;
+  filename: string;
+  mimeType: string;
+  size: number;
+  kind: AttachmentKind;
+  date: number;
+  fromName: string;
+  fromAddr: string;
+  subject: string;
+}
+
+export interface Newsletter {
+  address: string;
+  name: string;
+  count: number;
+  unread: number;
+  lastDate: number;
+  unsubscribe: string[];
+  listId: string | null;
+  muted: boolean;
+  blocked: boolean;
+}
+
+export type RuleField = "from" | "to" | "subject" | "domain";
+export type RuleOp = "contains" | "equals";
+export type RuleAction = "read" | "flag" | "move" | "archive" | "junk" | "trash";
+
+export interface Rule {
+  id: number;
+  accountId: number | null;
+  kind: "rule" | "mute" | "block";
+  field: RuleField;
+  op: RuleOp;
+  value: string;
+  action: RuleAction;
+  targetFolderId: number | null;
+  enabled: boolean;
+  createdAt: number;
+}
+
+export interface RuleInput {
+  accountId: number | null;
+  field: RuleField;
+  op: RuleOp;
+  value: string;
+  action: RuleAction;
+  targetFolderId: number | null;
+}
+
+export interface Identity {
+  id: number;
+  accountId: number;
+  name: string;
+  email: string;
+  signature: string;
+  isDefault: boolean;
+}
+
+export interface IdentityInput {
+  id: number | null;
+  accountId: number;
+  name: string;
+  email: string;
+  signature: string;
+  isDefault: boolean;
+}
+
+export interface Favorite {
+  address: string;
+  name: string;
+  unread: number;
+  lastDate: number | null;
+}
+
+export interface HostCount {
+  host: string;
+  count: number;
+}
+
+export interface PrivacyReport {
+  hasHtml: boolean;
+  remoteImages: number;
+  imageHosts: HostCount[];
+  trackers: { host: string; reason: string }[];
+  links: number;
+  linkHosts: HostCount[];
+  suspiciousLinks: { text: string; target: string; reasons: string[] }[];
+  trackingParamLinks: number;
+  auth: { method: string; result: string }[];
+  authServer: string | null;
+  replyToDiffers: string | null;
+  riskyAttachments: { filename: string; reason: string }[];
+  newsletter: boolean;
 }
