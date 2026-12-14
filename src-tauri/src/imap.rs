@@ -246,6 +246,7 @@ impl Conn {
                     delimiter: n.delimiter().map(|d| d.to_string()),
                     role,
                     selectable,
+                    remote_id: None,
                 }
             })
             .collect();
@@ -469,6 +470,7 @@ mod tests {
             delimiter: Some("/".into()),
             role: None,
             selectable: true,
+            remote_id: None,
         }
     }
 

@@ -45,6 +45,15 @@ ammonia = "4"
 # OAuth 2.0 (Gmail)
 oauth2 = "5"
 
+# Exchange (EWS über HTTPS): HTTP/1.1 mit native-tls (Zertifikatsprüfung über den Systemspeicher),
+# NTLMv2 mit Kanalbindung (Extended Protection) selbst implementiert
+reqwest = { version = "0.12", default-features = false, features = ["default-tls", "charset"] }
+quick-xml = "0.42"
+md4 = "0.10"
+md-5 = "0.10"
+hmac = "0.12"
+sha2 = "0.10"
+
 # Speicherung
 rusqlite = { version = "0.32", features = ["bundled", "functions"] }
 

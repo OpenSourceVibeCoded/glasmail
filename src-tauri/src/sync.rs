@@ -32,12 +32,14 @@ pub struct AppState {
     pub oauth: OAuthManager,
     /// Aktiver Fensterhintergrund: "acrylic", "mica" oder "none"
     pub backdrop: &'static str,
+    /// Exchange-Clients (EWS) je Konto
+    pub ews: crate::ews::EwsPool,
     syncing: Mutex<HashSet<i64>>,
 }
 
 impl AppState {
     pub fn new(db: Db, oauth: OAuthManager, backdrop: &'static str) -> Self {
-        Self { db, pool: ImapPool::default(), oauth, backdrop, syncing: Mutex::new(HashSet::new()) }
+        Self { db, pool: ImapPool::default(), oauth, backdrop, ews: crate::ews::EwsPool::default(), syncing: Mutex::new(HashSet::new()) }
     }
 }
 
@@ -68,6 +70,7 @@ pub fn with_provider_hint(e: AppError, provider: &str, auth_kind: AuthKind) -> A
                 ("gmail", AuthKind::Password) => " Gmail akzeptiert hier nur ein App-Passwort (nicht Ihr normales Google-Passwort) oder die Anmeldung mit Google.",
                 ("gmail", AuthKind::OauthGoogle) => " Bitte melden Sie sich erneut mit Google an.",
                 ("gmx" | "gmx_com", _) => " Prüfen Sie Adresse und Passwort und ob in den GMX-Einstellungen der Zugriff per POP3/IMAP aktiviert ist.",
+                ("exchange", _) => " Prüfen Sie Passwort und Benutzername (Form DOMÄNE\\Benutzer oder benutzer@firma.de).",
                 ("icloud", _) => " iCloud verlangt ein app-spezifisches Passwort (account.apple.com), nicht das Apple-Account-Passwort.",
                 _ => " Bitte prüfen Sie Benutzername und Passwort.",
             };
@@ -173,6 +176,11 @@ pub async fn sync_account(app: &AppHandle, account_id: i64) -> AppResult<()> {
 
 async fn sync_account_inner(app: &AppHandle, state: &AppState, account_id: i64) -> AppResult<()> {
     let account = account(state, account_id).await?;
+    if account.kind == db::AccountKind::Ews {
+        return crate::ews::sync::sync_account(app, state, &account)
+            .await
+            .map_err(|e| with_provider_hint(e, &account.provider, account.auth_kind));
+    }
     let mut guard = checkout(state, &account).await?;
     let res = async {
         let c = conn(&mut guard)?;
@@ -203,6 +211,9 @@ pub async fn sync_folder(app: &AppHandle, folder_id: i64, older: bool) -> AppRes
         return Ok(());
     }
     let account = account(&state, folder.account_id).await?;
+    if account.kind == db::AccountKind::Ews {
+        return crate::ews::sync::sync_folder(app, &state, &account, &folder, older).await;
+    }
     let mut guard = checkout(&state, &account).await?;
     let res = async {
         let c = conn(&mut guard)?;
@@ -260,6 +271,7 @@ async fn sync_messages(
                 let h = mime::parse_headers(&f.header);
                 NewMessage {
                     uid: f.uid,
+                    remote_id: None,
                     message_id: h.message_id,
                     in_reply_to: h.in_reply_to,
                     references: h.references,
@@ -332,15 +344,22 @@ pub async fn load_raw(app: &AppHandle, message_id: i64) -> AppResult<Vec<u8>> {
     }
     let folder = folder(&state, msg.folder_id).await?;
     let account = account(&state, msg.account_id).await?;
-    let mut guard = checkout(&state, &account).await?;
-    let res = async {
-        let c = conn(&mut guard)?;
-        c.ensure_selected(&folder.name).await?;
-        c.fetch_bodies(&[msg.uid]).await
-    }
-    .await;
-    let bodies = drop_on_err(&mut guard, res)?;
-    drop(guard);
+    let bodies: Vec<(u32, Vec<u8>)> = if account.kind == db::AccountKind::Ews {
+        let rid = msg
+            .remote_id
+            .clone()
+            .ok_or_else(|| AppError::NotFound("Die Nachricht ist auf dem Server nicht mehr vorhanden.".into()))?;
+        crate::ews::sync::load_mime(&state, &account, &rid).await?.map(|raw| (msg.uid, raw)).into_iter().collect()
+    } else {
+        let mut guard = checkout(&state, &account).await?;
+        let res = async {
+            let c = conn(&mut guard)?;
+            c.ensure_selected(&folder.name).await?;
+            c.fetch_bodies(&[msg.uid]).await
+        }
+        .await;
+        drop_on_err(&mut guard, res)?
+    };
     let Some((uid, raw)) = bodies.into_iter().next() else {
         let fid = folder.id;
         let uid = msg.uid;

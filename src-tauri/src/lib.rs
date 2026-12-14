@@ -8,21 +8,26 @@
 //! - `db`         SQLite-Datenhaltung
 //! - `mime`/`sanitize` Nachrichten auswerten und HTML entschärfen
 //! - `sync`       Abgleich und Verbindungsverwaltung
+//! - `ews`/`ntlm` Exchange Web Services (lokale Exchange-Server) mit NTLMv2-Anmeldung
+//! - `xml`        kleiner XML-Baum für EWS-Antworten
 //! - `commands`   validierte Tauri-Kommandos für die Oberfläche
 
 mod commands;
 mod db;
 mod error;
+mod ews;
 mod imap;
 #[cfg(test)]
 mod live_tests;
 mod mime;
+mod ntlm;
 mod oauth;
 mod providers;
 mod sanitize;
 mod secrets;
 mod smtp;
 mod sync;
+mod xml;
 mod util;
 
 use tauri::Manager;
@@ -118,6 +123,17 @@ pub fn run() {
             commands::get_draft,
             commands::delete_draft,
             commands::send_message,
+            commands::add_exchange_account,
+            commands::list_calendar_events,
+            commands::get_calendar_event,
+            commands::save_calendar_event,
+            commands::delete_calendar_event,
+            commands::respond_calendar_event,
+            commands::list_contacts,
+            commands::get_contact,
+            commands::save_contact,
+            commands::delete_contact,
+            commands::search_directory,
         ])
         .run(tauri::generate_context!())
         .expect("Glasmail konnte nicht gestartet werden");
