@@ -4,12 +4,15 @@ This Project is in an Alpha State and will be completlty rewritten when V1.0 rel
 
 E-Mail-Client für Windows 10 und 11, macOS und Linux. Der Mail-, Konten- und Speicherkern ist in Rust geschrieben, die Desktop-Shell ist Tauri 2 und die Oberfläche React + TypeScript. Bedienung und Anordnung orientieren sich an einem modernen Desktop-Mailprogramm: Konten- und Ordnerleiste, Nachrichtenliste und Lesebereich. Die Optik folgt einem zurückhaltenden „Liquid Glass“-Stil.
 
-> **Stand: erste Version (0.1.0).** Ein vollständiger Ablauf mit echtem Postfach (Abruf, Lesen, Senden) wurde bei keinem Anbieter getestet, weil keine Zugangsdaten vorlagen.
+> **Stand: Version 0.2.0 (Vorabversion).** Getestet wurden laut [Versionshinweisen](https://github.com/OpenSourceVibeCoded/glasmail/releases):
+> - Exchange (lokaler Server) unter Windows erfolgreich mit einem On-Premises-Server; die NTLM-Anmeldung zusätzlich gegen die offiziellen Testwerte aus der Spezifikation (MS-NLMP)
+> - unter Windows der E-Mail-Abruf mit einem Gmail-Konto
+> - GMX und iCloud bisher nur bis zur Anmeldung: Verbindung, TLS bzw. STARTTLS mit Zertifikatsprüfung und korrekte Erkennung einer abgelehnten Anmeldung für IMAP und SMTP
+> - der Build und der Start der App sowie die Unit-Tests (MIME-Parsing, HTML-Bereinigung, Dateinamen, SQLite-Trennung, Nachrichtenaufbau, NTLM usw.)
 >
-> Geprüft wurden:
-> - der Build und der Start der App
-> - die Unit-Tests (MIME-Parsing, HTML-Bereinigung, Dateinamen, SQLite-Trennung, Nachrichtenaufbau usw.)
-> - Live-Tests gegen die echten Server von Gmail, GMX und iCloud: Verbindung, TLS bzw. STARTTLS mit Zertifikatsprüfung, Begrüßung und korrekte Erkennung einer abgelehnten Anmeldung (ungültige Adresse `@example.com`) für IMAP und SMTP.
+> macOS und Linux werden per GitHub Actions gebaut, sind auf diesen Systemen aber noch nicht von Hand getestet.
+>
+> Auf `main` gibt es seit 0.2.0 zusätzlich Kalender und Kontakte per CalDAV/CardDAV für IMAP-Konten. Das ist noch in keinem Release enthalten; in 0.2.0 ist es als „Demnächst“ gekennzeichnet.
 >
 > Siehe [Status](#status).
 
@@ -98,17 +101,17 @@ cargo clippy --all-targets -- -D warnings           # Lints
 | Anhänge anzeigen und über den Windows-Speichern-Dialog sichern; Dateien anhängen | implementiert |
 | HTML-Mails sicher anzeigen, externe Bilder nur auf Klick | implementiert |
 | Heller/dunkler Modus; rahmenloses Fenster mit eigener Titelleiste; Acrylic-Hintergrund (Windows 11 ab Build 22523, sonst Mica bzw. unter Windows 10 deckend); Windows-Akzentfarbe | implementiert. Die Snap-Layouts beim Überfahren des Maximieren-Knopfs fehlen bei eigener Titelleiste; Win+Pfeiltasten und Ziehen an den Bildschirmrand funktionieren. |
-| Gmail per OAuth 2.0 (XOAUTH2) | implementiert, **nicht live getestet**, braucht eine eigene Google-Client-ID (siehe unten) |
-| Gmail per App-Passwort | implementiert, nicht live getestet |
-| GMX (IMAP/SMTP, TLS) | implementiert, nicht live getestet |
-| iCloud (app-spezifisches Passwort) | implementiert, nicht live getestet |
+| Gmail per OAuth 2.0 (XOAUTH2) | implementiert, braucht eine eigene Google-Client-ID (siehe unten). E-Mail-Abruf mit einem Gmail-Konto unter Windows erprobt |
+| Gmail per App-Passwort | implementiert. E-Mail-Abruf mit einem Gmail-Konto unter Windows erprobt |
+| GMX (IMAP/SMTP, TLS) | implementiert, nur bis zur Anmeldung getestet |
+| iCloud (app-spezifisches Passwort) | implementiert, nur bis zur Anmeldung getestet |
 | POP3 | **nicht implementiert.** Ohne serverseitige Ordner und Statusabgleich wäre keine saubere Synchronisierung möglich; der Assistent weist darauf hin. |
 | HTML-Editor beim Verfassen | nicht implementiert, es werden Nur-Text-Mails gesendet |
 | IMAP IDLE (Push) | nicht implementiert; Abgleich alle 5 Minuten sowie mit F5/F9 |
-| Exchange lokal (2013/2016/2019/SE) über EWS: E-Mail, Kalender, Kontakte | implementiert, **nicht gegen einen echten Exchange-Server getestet** (siehe „Exchange (lokaler Server)“) |
-| Kalender (Tag/Arbeitswoche/Woche/Monat, Termine anlegen/ändern/löschen, Besprechungen zu-/absagen) | implementiert für Exchange-Konten und IMAP-Konten mit CalDAV; Daten werden live geladen, kein Offline-Speicher |
-| Kontakte (eigene Kontakte bearbeiten, Firmenadressbuch durchsuchen) | implementiert für Exchange-Konten und IMAP-Konten mit CardDAV (Firmenadressbuch nur Exchange); live, kein Offline-Speicher |
-| Kalender/Kontakte per CalDAV/CardDAV für IMAP-Konten (iCloud, GMX, andere Server) | implementiert; **gegen einen lokalen Radicale-Server getestet, noch nicht gegen iCloud oder GMX** (siehe „Kalender und Kontakte per CalDAV/CardDAV“) |
+| Exchange lokal (2013/2016/2019/SE) über EWS: E-Mail, Kalender, Kontakte | implementiert, unter Windows mit einem On-Premises-Server erfolgreich getestet (siehe „Exchange (lokaler Server)“) |
+| Kalender (Tag/Arbeitswoche/Woche/Monat, Termine anlegen/ändern/löschen, Besprechungen zu-/absagen) | implementiert für Exchange-Konten (seit 0.2.0) und IMAP-Konten mit CalDAV (nur auf `main`, noch in keinem Release); Daten werden live geladen, kein Offline-Speicher |
+| Kontakte (eigene Kontakte bearbeiten, Firmenadressbuch durchsuchen) | implementiert für Exchange-Konten (seit 0.2.0) und IMAP-Konten mit CardDAV (nur auf `main`, noch in keinem Release; Firmenadressbuch nur Exchange); live, kein Offline-Speicher |
+| Kalender/Kontakte per CalDAV/CardDAV für IMAP-Konten (iCloud, GMX, andere Server) | implementiert auf `main`, **noch in keinem Release** (in 0.2.0 als „Demnächst“ gekennzeichnet); **gegen einen lokalen Radicale-Server getestet, noch nicht gegen iCloud oder GMX** (siehe „Kalender und Kontakte per CalDAV/CardDAV“) |
 | Kalender/Kontakte für Gmail-Konten | **Demnächst** – in der Oberfläche als solches gekennzeichnet, nicht implementiert |
 | Microsoft 365 / Outlook.com (Microsoft Graph, OAuth) | **Demnächst** – im Assistenten sichtbar, aber nicht auswählbar |
 | Mehrfachauswahl in der Liste, Regeln, Signaturen | nicht implementiert |
@@ -128,6 +131,8 @@ Die Servereinstellungen stehen ausschließlich in `src-tauri/src/providers.rs`, 
 | Exchange (lokal) | – | – | EWS über HTTPS; NTLMv2 (auch per „Negotiate“) oder Basic |
 
 ### Kalender und Kontakte per CalDAV/CardDAV
+
+> Nur auf `main`, noch in keinem Release enthalten. In 0.2.0 ist die Funktion als „Demnächst“ gekennzeichnet.
 
 IMAP-Konten mit Passwort lassen sich in der Kalender- bzw. Kontaktansicht mit „Verbinden“ um CalDAV und CardDAV ergänzen. Es gelten dieselben Zugangsdaten wie für E-Mail (Benutzername: die E-Mail-Adresse).
 
@@ -158,7 +163,7 @@ Glasmail spricht lokale Exchange-Server über die Exchange-Webdienste (EWS, `htt
 - **TLS:** Das Serverzertifikat wird regulär über den Zertifikatsspeicher des Systems geprüft. Interne Zertifizierungsstellen müssen dort als vertrauenswürdig eingetragen sein.
 - **E-Mail:** Ordner, Abgleich (gleiches Fenster-Prinzip wie bei IMAP), Gelesen/Ungelesen, Verschieben, Löschen, Senden (Kopie in „Gesendete Elemente“ legt der Server ab). Unterhaltungen werden bei Exchange-Konten nur über den Betreff gruppiert.
 - **Kalender:** Serien werden angezeigt; neue Termine sind immer Einzeltermine, Änderungen an einem Serientermin betreffen nur dieses Vorkommen.
-- **Nicht getestet:** Die Implementierung ist gegen die Protokoll-Spezifikationen (inkl. der Testvektoren aus MS-NLMP) geprüft, aber noch nicht gegen einen echten Exchange-Server.
+- **Getestet:** unter Windows erfolgreich mit einem On-Premises-Exchange-Server. Die NTLM-Anmeldung ist zusätzlich gegen die offiziellen Testwerte aus der Spezifikation (MS-NLMP) geprüft.
 
 ### Gmail mit OAuth einrichten
 
