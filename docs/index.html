@@ -163,6 +163,9 @@ td:first-child{font-weight:600}
 .ideas>div{padding:18px 0;border-top:1px solid var(--line)}
 .ideas p{margin-top:6px}
 
+/* Komfort-Galerie */
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:clamp(28px,4vw,48px) clamp(24px,3vw,40px);margin-top:clamp(40px,5vw,64px)}
+
 /* Tasten */
 .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:0 32px;margin-top:36px}
 .keys div{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
@@ -222,6 +225,7 @@ footer .sp{margin-left:auto}
     </a>
     <div class="links">
       <a href="#funktionen" data-i18n="nav.f">Funktionen</a>
+      <a class="opt" href="#komfort" data-i18n="nav.c">Komfort</a>
       <a class="opt" href="#anbieter" data-i18n="nav.p">Anbieter</a>
       <a href="#sicherheit" data-i18n="nav.s">Sicherheit</a>
       <a class="opt" href="#neu" data-i18n="nav.n">Neu</a>
@@ -262,11 +266,11 @@ footer .sp{margin-left:auto}
         <span data-i18n="h.src">Quellcode auf GitHub</span>
       </a>
     </div>
-    <p class="meta"><span id="ver">Version 0.2.0</span> · <span data-i18n="h.meta">frühe Version · GPL-3.0 · kostenlos</span></p>
+    <p class="meta"><span id="ver">Version 0.3.0</span> · <span data-i18n="h.meta">frühe Version · GPL-3.0 · kostenlos</span></p>
     <div class="os"><span data-i18n="h.os1">Windows 10 und 11</span><span>macOS 11+ (Universal)</span><span>Linux: deb, rpm, AppImage</span></div>
     <figure class="shot">
-      <img src="img/hauptfenster.png" data-i18n-alt="a.main" width="1278" height="820" alt="Glasmail unter Windows im dunklen Modus: links die Bereichsleiste und die Ordner zweier Konten, in der Mitte der Posteingang nach Heute, Gestern und Diese Woche gruppiert, rechts eine geöffnete Mail mit PDF-Anhang und Tabelle.">
-      <figcaption data-i18n="h.cap">Glasmail 0.2.0 unter Windows, mit Beispieldaten</figcaption>
+      <img src="img/hauptfenster.png" data-i18n-alt="a.main" width="1302" height="822" alt="Glasmail unter Windows im dunklen Modus: links die Bereichsleiste mit E-Mail, Kalender, Kontakten und Anhängen, die Ordner zweier Konten, Favoriten sowie Zurückgestellt und Newsletter &amp; Regeln; in der Mitte der Posteingang mit Schnellaktionen an einer Nachricht; rechts eine geöffnete Mail mit PDF-Anhang und Tabelle.">
+      <figcaption data-i18n="h.cap">Glasmail 0.3.0 unter Windows, mit Beispieldaten</figcaption>
     </figure>
 
   </div>
@@ -299,7 +303,18 @@ footer .sp{margin-left:auto}
   </div>
 </section>
 
-<section class="band alt" id="technik">
+<section class="band alt" id="komfort">
+  <div class="in">
+    <span class="badge" data-i18n="c.badge">Neu in 0.3.0</span>
+    <h2 style="margin-top:14px" data-i18n="c.h2">Aufräumen, wiederfinden, nichts verpassen</h2>
+    <p class="lead" data-i18n="c.lead">Diese Funktionen speichern und verarbeiten ihre Daten nur auf Ihrem Gerät, ohne Cloud-Dienst und ohne KI. Was den Server betrifft, etwa Verschieben oder Als gelesen markieren, führt Glasmail genauso aus, als hätten Sie es von Hand getan.</p>
+    <div class="wip" id="comfort"></div>
+    <div class="gallery" id="gallery"></div>
+    <p class="lead" style="font-size:15.5px;margin-top:32px" data-i18n="c.note">Zurückstellen, Regeln, Stummschalten und Blockieren wirken nur in Glasmail und nur, solange es läuft; auf dem Server werden keine Filter angelegt. Geprüft sind die Funktionen bisher mit Beispieldaten und automatischen Tests, noch nicht mit echten Postfächern.</p>
+  </div>
+</section>
+
+<section class="band" id="technik">
   <div class="in split">
     <div>
       <h2 data-i18n="t.h2">Rust für das Netz, React nur für die Ansicht</h2>
@@ -316,7 +331,7 @@ footer .sp{margin-left:auto}
   </div>
 </section>
 
-<section class="band" id="anbieter">
+<section class="band alt" id="anbieter">
   <div class="in">
     <div class="prov">
       <div>
@@ -339,7 +354,7 @@ footer .sp{margin-left:auto}
   </div>
 </section>
 
-<section class="band alt" id="sicherheit">
+<section class="band" id="sicherheit">
   <div class="in">
     <h2 data-i18n="s.h2">Mails werden gelesen, nicht ausgeführt</h2>
     <p class="lead" data-i18n="s.lead">Fremde HTML-Mails werden bereinigt und in einer Sandbox angezeigt. Externe Bilder lädt Glasmail erst auf Klick. Verbindungen sind immer verschlüsselt, und die Logs enthalten keine Adressen und keine Inhalte.</p>
@@ -347,10 +362,10 @@ footer .sp{margin-left:auto}
   </div>
 </section>
 
-<section class="band" id="stand">
+<section class="band alt" id="stand">
   <div class="in">
     <h2 data-i18n="st.h2">Was Glasmail kann und was noch fehlt</h2>
-    <p class="lead" data-i18n="st.lead">Glasmail ist ein frühes Projekt. Die Liste beschreibt den Stand von Version 0.2.0.</p>
+    <p class="lead" data-i18n="st.lead">Glasmail ist ein frühes Projekt. Die Liste beschreibt den Stand von Version 0.3.0.</p>
     <div class="st-wrap">
       <div class="st"><div class="st-head okc"><strong id="nOk"></strong><span data-i18n="st.ok">Bereiche implementiert</span></div><ul id="ok"></ul></div>
       <div class="st"><div class="st-head noc"><strong id="nNo"></strong><span data-i18n="st.no">noch nicht implementiert</span></div><ul id="no"></ul></div>
@@ -358,14 +373,14 @@ footer .sp{margin-left:auto}
     <div class="note">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18v.01"/></svg>
       <div id="test" data-i18n="test">
-        <p><b>Teststand:</b> Exchange wurde unter Windows mit einem lokalen Server erfolgreich getestet, die NTLM-Anmeldung zusätzlich gegen die Testwerte der Spezifikation. Unter Windows wurde der E-Mail-Abruf mit Gmail erprobt; GMX und iCloud sind bisher nur bis zur Anmeldung getestet. Die Versionen für macOS und Linux sind auf diesen Systemen noch nicht von Hand getestet.</p>
+        <p><b>Teststand:</b> Exchange wurde unter Windows mit einem lokalen Server erfolgreich getestet, die NTLM-Anmeldung zusätzlich gegen die Testwerte der Spezifikation. CalDAV/CardDAV wurde gegen einen lokalen Radicale-Server getestet, noch nicht gegen iCloud oder GMX. Die Komfortfunktionen aus 0.3.0 sind mit Beispieldaten und automatischen Tests geprüft, noch nicht mit echten Postfächern. Unter Windows wurde der E-Mail-Abruf mit Gmail erprobt; GMX und iCloud sind bisher nur bis zur Anmeldung getestet. Die Versionen für macOS und Linux sind auf diesen Systemen noch nicht von Hand getestet.</p>
         <p>Probleme bitte als <a href="https://github.com/OpenSourceVibeCoded/glasmail/issues">Issue auf GitHub</a> melden.</p>
       </div>
     </div>
   </div>
 </section>
 
-<section class="band alt" id="neu">
+<section class="band" id="neu">
   <div class="in">
     <h2 data-i18n="n.h2">Neu in Glasmail</h2>
     <p class="lead" data-i18n="n.lead">Die Neuerungen kommen direkt aus den Versionshinweisen der Releases. Alle Details und älteren Downloads stehen auf der <a href="https://github.com/OpenSourceVibeCoded/glasmail/releases">Release-Seite auf GitHub</a>.</p>
@@ -373,19 +388,15 @@ footer .sp{margin-left:auto}
   </div>
 </section>
 
-<section class="band" id="geplant">
+<section class="band alt" id="geplant">
   <div class="in">
-    <h2 data-i18n="r.h2">Woran gerade gearbeitet wird</h2>
-    <p class="lead" data-i18n="r.lead">Diese Funktionen sind in Arbeit und noch in keinem Release enthalten. Wann sie fertig werden, steht noch nicht fest.</p>
-    <span class="badge" data-i18n="r.badge">In Arbeit</span>
-    <div class="wip" id="wip"></div>
-    <h3 class="ideas-h" data-i18n="r.ih">Ideen für später</h3>
-    <p class="lead" style="font-size:15.5px;margin-top:8px" data-i18n="r.il">Damit wurde noch nicht begonnen. Ob und in welcher Form sie kommen, ist offen.</p>
+    <h2 data-i18n="r.h2">Als Nächstes geplant</h2>
+    <p class="lead" data-i18n="r.lead">Diese Funktionen sind in der App als „Demnächst“ gekennzeichnet und noch nicht implementiert. Wann sie kommen, steht noch nicht fest.</p>
     <div class="ideas" id="ideas"></div>
   </div>
 </section>
 
-<section class="band alt" id="tasten">
+<section class="band" id="tasten">
   <div class="in">
     <h2 data-i18n="k.h2">Mit der Tastatur bedienbar</h2>
     <p class="lead" data-i18n="k.lead">Die wichtigsten Aktionen haben Tastenkürzel. Sie entsprechen denen, die man von Desktop-Mailprogrammen unter Windows kennt.</p>
@@ -393,7 +404,7 @@ footer .sp{margin-left:auto}
   </div>
 </section>
 
-<section class="band" id="bauen">
+<section class="band alt" id="bauen">
   <div class="in split" style="align-items:start">
     <div>
       <h2 data-i18n="b.h2">Selbst bauen</h2>
@@ -473,7 +484,11 @@ const I = {
   undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
   clip:'<path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/>',
   news:'<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/>',
-  bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'
+  bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  rule:'<path d="M4 5h16l-6 8v6l-4-2v-4z"/>',
+  ident:'<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.8-3.5 3.2-5.5 6-5.5s5.2 2 6 5.5"/><path d="M15 6h6M15 10h6M17 14h4"/>',
+  search:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>',
+  star:'<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.4 6.4 20.3l1.1-6.2L3 9.7l6.2-.9z"/>'
 };
 const SV = [
 `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="8" y="4" width="24" height="32" rx="3" fill="#3f8cff" opacity=".2"/><rect x="8" y="4" width="24" height="32" rx="3" fill="none" stroke="#3f8cff" stroke-width="2.5"/><path d="M14 11h4M22 11h4M14 18h4M22 18h4M14 25h4M22 25h4" stroke="#5b62e6" stroke-width="2.6" stroke-linecap="round"/><rect x="17" y="29" width="6" height="7" fill="#3f8cff"/></svg>`,
@@ -494,8 +509,8 @@ const EN = {
  "h.h1":"Email through clear glass, with a core of Rust.",
  "h.lead":"Glasmail is an open-source email client for Windows, macOS and Linux. Besides IMAP, it also connects to on-premises Exchange servers, including calendar and contacts. On Windows, your desktop shows through the window.",
  "h.dl":"Download Glasmail","h.src":"Source code on GitHub","h.meta":"early version · GPL-3.0 · free","h.os1":"Windows 10 and 11",
- "a.main":"Glasmail on Windows in dark mode: on the left the area bar and the folders of two accounts, in the middle the inbox grouped by Today, Yesterday and This week, on the right an open email with a PDF attachment and a table.",
- "h.cap":"Glasmail 0.2.0 on Windows with sample data (the app’s interface is in German)",
+ "a.main":"Glasmail on Windows in dark mode: on the left the area bar with mail, calendar, contacts and attachments, the folders of two accounts, favorites plus snoozed and newsletters & rules; in the middle the inbox with quick actions on one message; on the right an open email with a PDF attachment and a table.",
+ "h.cap":"Glasmail 0.3.0 on Windows with sample data (the app’s interface is in German)",
  "f.h2":"An email client that works the way you expect",
  "f.lead":"Glasmail fetches email over IMAP and sends it over SMTP; on-premises Exchange servers are connected through EWS, with calendar and contacts. Several accounts run side by side. Messages are stored in a local SQLite database, passwords in the system’s credential store.",
  "v.h2":"A view that suits you",
@@ -521,9 +536,9 @@ const EN = {
  "s.h2":"Emails are read, not executed",
  "s.lead":"Untrusted HTML emails are sanitized and shown in a sandbox. Glasmail loads external images only when you click. Connections are always encrypted, and the logs contain no addresses and no content.",
  "st.h2":"What Glasmail can do and what’s still missing",
- "st.lead":"Glasmail is an early project. The list describes version 0.2.0.",
+ "st.lead":"Glasmail is an early project. The list describes version 0.3.0.",
  "st.ok":"areas implemented","st.no":"not implemented yet",
- "test":"<p><b>Test status:</b> Exchange was tested successfully on Windows with an on-premises server, and NTLM sign-in was also checked against the test values from the specification. On Windows, fetching email was tried with Gmail; GMX and iCloud have only been tested up to sign-in so far. The macOS and Linux builds have not been tested by hand on those systems yet.</p><p>Please report problems as an <a href=\"https://github.com/OpenSourceVibeCoded/glasmail/issues\">issue on GitHub</a>.</p>",
+ "test":"<p><b>Test status:</b> Exchange was tested successfully on Windows with an on-premises server, and NTLM sign-in was also checked against the test values from the specification. CalDAV/CardDAV was tested against a local Radicale server, not yet against iCloud or GMX. The convenience features from 0.3.0 have been checked with sample data and automated tests, not yet with real mailboxes. On Windows, fetching email was tried with Gmail; GMX and iCloud have only been tested up to sign-in so far. The macOS and Linux builds have not been tested by hand on those systems yet.</p><p>Please report problems as an <a href=\"https://github.com/OpenSourceVibeCoded/glasmail/issues\">issue on GitHub</a>.</p>",
  "n.h2":"What’s new in Glasmail",
  "n.lead":"The new features come straight from the release notes. All details and older downloads are on the <a href=\"https://github.com/OpenSourceVibeCoded/glasmail/releases\">releases page on GitHub</a>.",
  "k.h2":"Keyboard friendly",
@@ -537,33 +552,47 @@ const EN = {
  "d.mac":"<b>macOS</b>The app is only ad-hoc signed. Allow it under System Settings › Privacy &amp; Security, or in Terminal with <code>xattr -dr com.apple.quarantine /Applications/Glasmail.app</code>",
  "d.lin":"<b>Linux</b>Credentials are stored in the Secret Service, i.e. GNOME Keyring or KWallet. Without a running keyring service, Glasmail can’t save accounts.",
  "fo.lic":"Free software under the GNU GPL v3.0 or later","fo.c":"Contact:","fo.l":"License",
- "nav.r":"Roadmap",
- "r.h2":"What’s being built right now",
- "r.lead":"These features are in progress and not part of any release yet. There are no dates yet.",
- "r.badge":"In progress","r.ih":"Ideas for later",
- "r.il":"Work on these hasn’t started. Whether and in what form they arrive is still open."
+ "nav.r":"Planned","nav.c":"Convenience",
+ "r.h2":"Planned next",
+ "r.lead":"These features are marked “Coming soon” in the app and aren’t implemented yet. There are no dates yet.",
+ "c.badge":"New in 0.3.0",
+ "c.h2":"Tidy up, find things again, miss nothing",
+ "c.lead":"These features store and process their data only on your device, with no cloud service and no AI. Anything that affects the server, such as moving or marking as read, Glasmail carries out exactly as if you had done it by hand.",
+ "c.note":"Snooze, rules, muting and blocking only work inside Glasmail and only while it’s running; no filters are created on the server. So far the features have been checked with sample data and automated tests, not yet with real mailboxes."
 };
 
 // Listen und Tabellen in beiden Sprachen
 const DATA = {
  de:{
-  wip:[["clock","Später erinnern","Eine Mail verschwindet vorübergehend aus dem Posteingang und taucht zum gewählten Zeitpunkt wieder auf. Für alles, was erst später dran ist."],
-   ["undo","Senden rückgängig machen","Nach dem Klick auf Senden bleiben einige Sekunden Zeit, den Versand noch abzubrechen."],
-   ["clip","Alle Anhänge an einem Ort","Anhänge aus allen Konten gesammelt, nach Dateityp filterbar und mit einem Sprung zur ursprünglichen Mail."],
-   ["news","Absender und Newsletter im Griff","Newsletter gesammelt anzeigen, Absender stummschalten oder blockieren und ihre Mails mit wenigen Klicks sortieren. Enthält eine Mail einen Abmelde-Link, ist er direkt erreichbar."],
-   ["bolt","Eigene Schnellaktionen","Archivieren, Als gelesen markieren, Verschieben oder Löschen direkt an jeder Mail, mit frei wählbaren Aktionen und optionalen Tastenkürzeln."]],
-  ideas:[["Lokale Regeln","„Wenn Absender X, dann in Ordner Y verschieben“, gespeichert und ausgeführt auf dem Gerät."],
-   ["Datenschutzübersicht pro Mail","Externe Bilder, verdächtige Links und erkannte Tracking-Elemente an einem Ort. Ein Teil dieser Schutzfunktionen gibt es schon; die Übersicht macht sie sichtbar."],
-   ["Mehrere Identitäten pro Konto","Beim Schreiben zwischen Absenderadressen und passenden Signaturen wechseln."],
-   ["Suche in natürlicher Sprache","Etwa „die Rechnung von letzter Woche“. Der Suchindex bleibt auf dem Gerät."],
-   ["Schnellzugriff auf wichtige Kontakte","Favoriten markieren und ihre Nachrichten und Anhänge schnell finden."]],
+  wip:[["clock","Später erinnern","Eine Mail verschwindet vorübergehend und taucht zum gewählten Zeitpunkt wieder als ungelesen auf. Auf dem Server bleibt sie unverändert."],
+   ["undo","Senden rückgängig machen","Gesendet wird erst nach einer Wartezeit von 5 bis 30 Sekunden. Bis dahin lässt sich der Versand abbrechen; die Nachricht öffnet sich wieder im Editor."],
+   ["clip","Alle Anhänge an einem Ort","Anhänge aus allen Konten, nach Dateityp, Konto und Person filterbar, mit einem Sprung zur ursprünglichen Mail (Strg+4)."],
+   ["news","Newsletter und Absender","Newsletter gesammelt anzeigen und mit einem Klick zur Abmeldeseite. Absender stummschalten oder blockieren und ihre Mails gesammelt aufräumen."],
+   ["rule","Lokale Regeln","„Wenn Absender-Domain X, dann in Ordner Y verschieben“: Regeln für neue Mails im Posteingang, gespeichert und ausgeführt auf Ihrem Gerät."],
+   ["bolt","Eigene Schnellaktionen","Bis zu vier Aktionen direkt an jeder Mail in der Liste, etwa Archivieren, Gelesen oder Später, auf Wunsch mit einer eigenen Taste."],
+   ["shield","Datenschutzübersicht","Externe Bilder, mutmaßliche Zählpixel, auffällige Links, Tracking-Parameter, SPF/DKIM/DMARC und riskante Anhänge auf einen Blick. Ohne Netzwerkzugriff."],
+   ["ident","Identitäten und Signaturen","Mehrere Absenderadressen pro Konto, jede mit eigener Signatur. Beim Schreiben wählen Sie die Adresse, die Signatur wechselt mit."],
+   ["search","Suche in natürlicher Sprache","„Die Rechnung von letzter Woche“ oder „von Lena mit PDF“: Glasmail erkennt Zeitraum, Absender und Anhang und zeigt die Deutung an. Regelbasiert, keine KI."],
+   ["star","Favoriten","Wichtige Kontakte in der Seitenleiste, mit schnellem Zugriff auf alle Nachrichten von und an sie und ihre Anhänge."]],
+  ideas:[["Microsoft 365 / Outlook.com","Anbindung über Microsoft Graph mit Anmeldung per OAuth. Im Einrichtungsassistenten schon sichtbar, aber noch nicht auswählbar."],
+   ["Kalender und Kontakte für Gmail","Google erlaubt CalDAV und CardDAV nur mit zusätzlichen OAuth-Berechtigungen. Für iCloud, GMX und eigene Server gibt es sie seit 0.3.0."]],
+  gal:{
+   "datenschutz.png":["Datenschutzübersicht eines Newsletters","Lesebereich mit geöffneter Datenschutzübersicht: zwei Auffälligkeiten, sechs externe Bilder, davon ein Zählpixel, ein Link mit abweichendem Ziel, SPF, DKIM und DMARC bestanden."],
+   "spaeter.png":["Später erinnern","Menü „Später erinnern“ mit den Vorschlägen Später heute, Heute Abend, Morgen, Am Wochenende und Nächste Woche sowie einem eigenen Zeitpunkt."],
+   "anhaenge.png":["Alle Anhänge aus allen Konten","Anhangsübersicht mit Filtern nach Dateityp und einer Liste von PDFs, Tabellen, Präsentationen und Bildern mit Absender, Betreff und Datum."],
+   "newsletter.png":["Newsletter mit Abmelden, Stummschalten und Blockieren","Ansicht „Newsletter & Regeln“ mit drei Newslettern, jeweils mit Knopf Abmelden und Aktionen zum Lesen, Archivieren, Löschen, Stummschalten und Blockieren."],
+   "regeln.png":["Lokale Regeln","Regel-Editor „Wenn … dann … Konto“ und eine Liste von Regeln, etwa Absender-Domain acme-corp.example in einen Projektordner verschieben."],
+   "suche.png":["Suche in natürlicher Sprache","Suche nach „die Rechnung von letzter Woche“ mit den erkannten Angaben Zeitraum letzte Woche und Text Rechnung über dem Treffer."],
+   "identitaeten.png":["Identitäten und Signaturen","Dialog „Identitäten & Signaturen“ mit zwei Absenderadressen eines Kontos und der bearbeiteten Signatur."],
+   "senden-rueckgaengig.png":["Senden rückgängig machen","Hinweis am unteren Rand: Die Nachricht wird in wenigen Sekunden gesendet, mit den Knöpfen Rückgängig und Jetzt senden."]
+  },
   pil:[["Exchange im Unternehmen","Lokale Exchange-Server von 2013 bis zur Subscription Edition, mit Ordnern, Abgleich und Versand. NTLMv2 funktioniert auch mit Extended Protection."],
-   ["Kalender","Tag, Arbeitswoche, Woche und Monat. Termine mit Ort, Erinnerung und Teilnehmern anlegen, Besprechungsanfragen zusagen oder absagen. Vorerst für Exchange-Konten."],
-   ["Kontakte","Eigene Kontakte anlegen und bearbeiten, das Firmenadressbuch durchsuchen und direkt eine Mail schreiben. Die Bereichsleiste wechselt mit Strg+1, 2 und 3."],
+   ["Kalender","Tag, Arbeitswoche, Woche und Monat. Termine mit Ort, Erinnerung und Teilnehmern anlegen, Besprechungsanfragen zusagen oder absagen. Für Exchange-Konten und per CalDAV, etwa für iCloud und GMX."],
+   ["Kontakte","Eigene Kontakte anlegen und bearbeiten, das Firmenadressbuch durchsuchen und direkt eine Mail schreiben. Für Exchange-Konten und per CardDAV. Die Bereichsleiste wechselt mit Strg+1 bis 4."],
    ["Sauberer Abgleich","Pro Ordner die neuesten 300 Nachrichten, ältere bei Bedarf. Flags und gelöschte Nachrichten werden abgeglichen, automatisch alle fünf Minuten oder mit F5."],
    ["Schreiben, antworten, weiterleiten","Antworten, Allen antworten und Weiterleiten mit den Originalanhängen. Entwürfe werden automatisch lokal gespeichert."],
    ["Glas-Optik","Unter Windows 11 Acrylic oder Mica, die Windows-Akzentfarbe, ein rahmenloses Fenster und ein heller und ein dunkler Modus. Unter macOS und Linux sind die Flächen deckend."]],
-  mods:["IMAP-Client, eine Sitzung pro Konto","Versand und Aufbau der MIME-Nachricht","Google OAuth 2.0 mit PKCE","HTML-Bereinigung mit ammonia","Zugriff auf den Schlüsselspeicher","Abgleich und Ereignisse an die Oberfläche","Exchange-Webdienste: E-Mail, Kalender, Kontakte","NTLMv2-Anmeldung mit Kanalbindung"],
+  mods:["IMAP-Client, eine Sitzung pro Konto","Versand und Aufbau der MIME-Nachricht","Google OAuth 2.0 mit PKCE","HTML-Bereinigung mit ammonia","Zugriff auf den Schlüsselspeicher","Abgleich und Ereignisse an die Oberfläche","Exchange-Webdienste: E-Mail, Kalender, Kontakte","NTLMv2-Anmeldung mit Kanalbindung","CalDAV und CardDAV für IMAP-Konten","Lokale Regeln und Zurückstellen","Datenschutzübersicht pro Nachricht"],
   prov:[["Gmail","imap.gmail.com:993 SSL/TLS","smtp.gmail.com:465 SSL/TLS","OAuth 2.0 (XOAUTH2) oder App-Passwort"],
    ["GMX (.de/.net/.at/.ch)","imap.gmx.net:993 SSL/TLS","mail.gmx.net:587 STARTTLS","Passwort; „POP3/IMAP Abruf“ im Postfach aktivieren"],
    ["GMX (.com)","imap.gmx.com:993 SSL/TLS","mail.gmx.com:587 STARTTLS","Passwort"],
@@ -581,43 +610,56 @@ const DATA = {
    ["Lesen, Verschieben, Archivieren, Löschen","Endgültiges Löschen erst nach Rückfrage"],
    ["Antworten, Weiterleiten, Senden per SMTP","Gesendete Mails per IMAP APPEND im Ordner „Gesendet“"],
    ["Entwürfe","nur lokal, kein Abgleich mit dem Server"],
-   ["Suche nach Absender, Betreff und Inhalt","nur in bereits geladenen Nachrichten"],
+   ["Suche nach Absender, Betreff und Inhalt","nur in bereits geladenen Nachrichten, versteht einfache Angaben wie „letzte Woche“"],
    ["Anhänge ansehen, speichern und anhängen",""],
    ["Gmail per OAuth oder App-Passwort, GMX, iCloud","live nur bis zur Anmeldung getestet, Gmail-Abruf unter Windows erprobt"],
    ["Exchange (lokaler Server) über EWS","E-Mail, Kalender und Kontakte; unter Windows mit einem On-Premises-Server getestet"],
-   ["Kalender und Kontakte","nur für Exchange-Konten, live geladen"],
-   ["Anpassbare Ansichten","Lesebereich, Spalten, Sortierung, Filter, Gruppen und Unterhaltungen"]],
+   ["Kalender und Kontakte","Exchange sowie IMAP-Konten per CalDAV/CardDAV, live geladen; CalDAV/CardDAV gegen Radicale getestet"],
+   ["Anpassbare Ansichten","Lesebereich, Spalten, Sortierung, Filter, Gruppen und Unterhaltungen"],
+   ["Komfortfunktionen","Später erinnern, Senden rückgängig, Anhänge, Newsletter, Regeln, Schnellaktionen, Datenschutzübersicht, Identitäten, Favoriten; lokal, bisher nur mit Beispieldaten geprüft"]],
   no:[["POP3","bewusst nicht, denn ohne Ordner auf dem Server gibt es keinen sauberen Abgleich"],
    ["HTML-Editor","gesendet wird Nur-Text"],
    ["IMAP IDLE (Push)","stattdessen Abgleich alle fünf Minuten und mit F5/F9"],
    ["Mehrfachauswahl in der Liste",""],
-   ["Kalender und Kontakte für IMAP-Konten","CalDAV/CardDAV: Demnächst"],
+   ["Kalender und Kontakte für Gmail-Konten","Demnächst"],
    ["Microsoft 365 / Outlook.com","Microsoft Graph: Demnächst"],
    ["Exchange mit reiner Kerberos-Anmeldung",""],
-   ["Regeln, Signaturen",""],
+   ["Filterregeln auf dem Server","Regeln laufen lokal, solange Glasmail geöffnet ist"],
    ["Code-Signatur der Installer","SmartScreen und macOS warnen beim ersten Start"]],
-  keys:[["E-Mail / Kalender / Kontakte","Strg+1 / 2 / 3"],["Neue E-Mail","Strg+N"],["Antworten","Strg+R"],["Allen antworten","Strg+Umschalt+R"],["Weiterleiten","Strg+F"],["Als gelesen markieren","Strg+Q"],["Als ungelesen markieren","Strg+U"],["Löschen","Entf"],["Vorherige / nächste","↑ / ↓"],["Suche","Strg+E"],["Senden/Empfangen","F5 / F9"],["Senden (Verfassen)","Strg+Eingabe"],["Entwurf speichern","Strg+S"]],
+  keys:[["E-Mail / Kalender / Kontakte / Anhänge","Strg+1 / 2 / 3 / 4"],["Neue E-Mail","Strg+N"],["Antworten","Strg+R"],["Allen antworten","Strg+Umschalt+R"],["Weiterleiten","Strg+F"],["Als gelesen markieren","Strg+Q"],["Als ungelesen markieren","Strg+U"],["Markieren","Strg+Umschalt+G"],["Löschen","Entf"],["Vorherige / nächste","↑ / ↓"],["Suche","Strg+E"],["Senden/Empfangen","F5 / F9"],["Senden (Verfassen)","Strg+Eingabe"],["Entwurf speichern","Strg+S"]],
   req:[["Rust (stable, MSVC)","winget install Rustlang.Rustup"],["VS 2022 Build Tools","Workload „Desktopentwicklung mit C++“"],["Node.js LTS","winget install OpenJS.NodeJS.LTS"],["WebView2","unter Windows 11 vorinstalliert"]],
   files:[["Windows 10/11","Empfohlen, ohne Administratorrechte"],["Windows (MSI)","Für Verteilung im Unternehmen"],["macOS 11+","Apple Silicon und Intel"],["Debian, Ubuntu, Mint","sudo apt install ./Glasmail_*_amd64.deb"],["Fedora, openSUSE","sudo dnf install ./Glasmail-*.x86_64.rpm"],["Andere Distributionen","Ausführbar machen und starten"]]
  },
  en:{
-  wip:[["clock","Remind me later","An email leaves the inbox for a while and comes back at the time you choose. For anything you can only deal with later."],
-   ["undo","Undo send","After clicking Send, you have a few seconds to cancel."],
-   ["clip","All attachments in one place","Attachments from all accounts collected in one place, filterable by file type, with a jump to the original email."],
-   ["news","Senders and newsletters under control","See newsletters together, mute or block senders and sort their emails in a few clicks. If an email contains an unsubscribe link, it’s right at hand."],
-   ["bolt","Your own quick actions","Archive, mark as read, move or delete right on each email, with actions you choose and optional keyboard shortcuts."]],
-  ideas:[["Local rules","“If the sender is X, move to folder Y”, stored and run on your device."],
-   ["Privacy overview per email","External images, suspicious links and detected tracking elements in one place. Some of these protections already exist; the overview makes them visible."],
-   ["Several identities per account","Switch between sender addresses and matching signatures while writing."],
-   ["Natural-language search","Such as “the invoice from last week”. The search index stays on your device."],
-   ["Quick access to important contacts","Mark favorites and quickly find their messages and attachments."]],
+  wip:[["clock","Remind me later","An email disappears for a while and comes back as unread at the time you choose. On the server it stays unchanged."],
+   ["undo","Undo send","Sending happens only after a delay of 5 to 30 seconds. Until then you can cancel, and the message reopens in the editor."],
+   ["clip","All attachments in one place","Attachments from all accounts, filterable by file type, account and person, with a jump to the original email (Ctrl+4)."],
+   ["news","Newsletters and senders","See newsletters together and reach the unsubscribe page in one click. Mute or block senders and clean up their emails in one go."],
+   ["rule","Local rules","“If the sender domain is X, move to folder Y”: rules for new emails in the inbox, stored and run on your device."],
+   ["bolt","Your own quick actions","Up to four actions right on each email in the list, such as archive, read or later, optionally with a key of your choice."],
+   ["shield","Privacy overview","Remote images, likely tracking pixels, suspicious links, tracking parameters, SPF/DKIM/DMARC and risky attachments at a glance. No network access."],
+   ["ident","Identities and signatures","Several sender addresses per account, each with its own signature. Pick the address while writing and the signature follows."],
+   ["search","Natural-language search","German phrases like „die Rechnung von letzter Woche“ (the invoice from last week): Glasmail recognizes time range, sender and attachment and shows its interpretation. Rule-based, no AI."],
+   ["star","Favorites","Important contacts in the sidebar, with quick access to all emails from and to them and their attachments."]],
+  ideas:[["Microsoft 365 / Outlook.com","Connection through Microsoft Graph with OAuth sign-in. Already visible in the setup wizard, but not selectable yet."],
+   ["Calendar and contacts for Gmail","Google allows CalDAV and CardDAV only with additional OAuth permissions. iCloud, GMX and your own servers have them since 0.3.0."]],
+  gal:{
+   "datenschutz.png":["Privacy overview of a newsletter","Reading pane with the privacy overview open: two findings, six remote images including one tracking pixel, a link whose target differs from its text, SPF, DKIM and DMARC passed."],
+   "spaeter.png":["Remind me later","The “Später erinnern” menu with the suggestions later today, this evening, tomorrow, at the weekend and next week, plus a custom time."],
+   "anhaenge.png":["All attachments from all accounts","Attachments overview with file type filters and a list of PDFs, spreadsheets, presentations and images with sender, subject and date."],
+   "newsletter.png":["Newsletters with unsubscribe, mute and block","The “Newsletter & Regeln” view with three newsletters, each with an unsubscribe button and actions to read, archive, delete, mute and block."],
+   "regeln.png":["Local rules","Rule editor “if … then … account” and a list of rules, such as moving the sender domain acme-corp.example to a project folder."],
+   "suche.png":["Natural-language search","Search for „die Rechnung von letzter Woche“ (the invoice from last week) with the recognized time range and text shown above the result."],
+   "identitaeten.png":["Identities and signatures","The “Identitäten & Signaturen” dialog with two sender addresses of one account and the signature being edited."],
+   "senden-rueckgaengig.png":["Undo send","Notice at the bottom: the message will be sent in a few seconds, with the buttons undo and send now."]
+  },
   pil:[["Exchange at work","On-premises Exchange servers from 2013 to Subscription Edition, with folders, sync and sending. NTLMv2 also works with Extended Protection."],
-   ["Calendar","Day, work week, week and month. Create events with location, reminder and attendees, and accept or decline meeting requests. For Exchange accounts for now."],
-   ["Contacts","Create and edit your own contacts, search the company directory and write an email straight away. The area bar switches with Ctrl+1, 2 and 3."],
+   ["Calendar","Day, work week, week and month. Create events with location, reminder and attendees, and accept or decline meeting requests. For Exchange accounts and via CalDAV, e.g. for iCloud and GMX."],
+   ["Contacts","Create and edit your own contacts, search the company directory and write an email straight away. For Exchange accounts and via CardDAV. The area bar switches with Ctrl+1 to 4."],
    ["Clean sync","The newest 300 messages per folder, older ones on demand. Flags and deleted messages are synced, automatically every five minutes or with F5."],
    ["Write, reply, forward","Reply, reply all and forward with the original attachments. Drafts are saved locally and automatically."],
    ["Glass look","Acrylic or Mica on Windows 11, the Windows accent color, a frameless window and both a light and a dark mode. On macOS and Linux the surfaces are opaque."]],
-  mods:["IMAP client, one session per account","Sending and building the MIME message","Google OAuth 2.0 with PKCE","HTML sanitizing with ammonia","Access to the credential store","Sync and events to the interface","Exchange Web Services: mail, calendar, contacts","NTLMv2 sign-in with channel binding"],
+  mods:["IMAP client, one session per account","Sending and building the MIME message","Google OAuth 2.0 with PKCE","HTML sanitizing with ammonia","Access to the credential store","Sync and events to the interface","Exchange Web Services: mail, calendar, contacts","NTLMv2 sign-in with channel binding","CalDAV and CardDAV for IMAP accounts","Local rules and snoozing","Privacy overview per email"],
   prov:[["Gmail","imap.gmail.com:993 SSL/TLS","smtp.gmail.com:465 SSL/TLS","OAuth 2.0 (XOAUTH2) or app password"],
    ["GMX (.de/.net/.at/.ch)","imap.gmx.net:993 SSL/TLS","mail.gmx.net:587 STARTTLS","Password; enable “POP3/IMAP Abruf” in the mailbox"],
    ["GMX (.com)","imap.gmx.com:993 SSL/TLS","mail.gmx.com:587 STARTTLS","Password"],
@@ -635,27 +677,29 @@ const DATA = {
    ["Read, move, archive, delete","Permanent deletion only after confirmation"],
    ["Reply, forward, send via SMTP","Sent mail stored in “Sent” via IMAP APPEND"],
    ["Drafts","local only, not synced with the server"],
-   ["Search by sender, subject and content","only in messages already loaded"],
+   ["Search by sender, subject and content","only in messages already loaded, understands simple German phrases like „letzte Woche“"],
    ["View, save and attach attachments",""],
    ["Gmail via OAuth or app password, GMX, iCloud","live tests only up to sign-in, Gmail fetching tried on Windows"],
    ["Exchange (on-premises) via EWS","Mail, calendar and contacts; tested on Windows with an on-premises server"],
-   ["Calendar and contacts","Exchange accounts only, loaded live"],
-   ["Customizable views","Reading pane, columns, sorting, filters, groups and conversations"]],
+   ["Calendar and contacts","Exchange and IMAP accounts via CalDAV/CardDAV, loaded live; CalDAV/CardDAV tested against Radicale"],
+   ["Customizable views","Reading pane, columns, sorting, filters, groups and conversations"],
+   ["Convenience features","Snooze, undo send, attachments, newsletters, rules, quick actions, privacy overview, identities, favorites; local, so far only checked with sample data"]],
   no:[["POP3","deliberately not, because without server-side folders there is no clean sync"],
    ["HTML editor","plain text is sent"],
    ["IMAP IDLE (push)","sync every five minutes and with F5/F9 instead"],
    ["Multiple selection in the list",""],
-   ["Calendar and contacts for IMAP accounts","CalDAV/CardDAV: coming soon"],
+   ["Calendar and contacts for Gmail accounts","coming soon"],
    ["Microsoft 365 / Outlook.com","Microsoft Graph: coming soon"],
    ["Exchange with Kerberos-only sign-in",""],
-   ["Rules, signatures",""],
+   ["Filter rules on the server","rules run locally while Glasmail is open"],
    ["Code signing of the installers","SmartScreen and macOS warn on first launch"]],
-  keys:[["Mail / Calendar / Contacts","Ctrl+1 / 2 / 3"],["New email","Ctrl+N"],["Reply","Ctrl+R"],["Reply all","Ctrl+Shift+R"],["Forward","Ctrl+F"],["Mark as read","Ctrl+Q"],["Mark as unread","Ctrl+U"],["Delete","Del"],["Previous / next","↑ / ↓"],["Search","Ctrl+E"],["Send/receive","F5 / F9"],["Send (compose)","Ctrl+Enter"],["Save draft","Ctrl+S"]],
+  keys:[["Mail / Calendar / Contacts / Attachments","Ctrl+1 / 2 / 3 / 4"],["New email","Ctrl+N"],["Reply","Ctrl+R"],["Reply all","Ctrl+Shift+R"],["Forward","Ctrl+F"],["Mark as read","Ctrl+Q"],["Mark as unread","Ctrl+U"],["Flag","Ctrl+Shift+G"],["Delete","Del"],["Previous / next","↑ / ↓"],["Search","Ctrl+E"],["Send/receive","F5 / F9"],["Send (compose)","Ctrl+Enter"],["Save draft","Ctrl+S"]],
   req:[["Rust (stable, MSVC)","winget install Rustlang.Rustup"],["VS 2022 Build Tools","Workload “Desktop development with C++”"],["Node.js LTS","winget install OpenJS.NodeJS.LTS"],["WebView2","preinstalled on Windows 11"]],
   files:[["Windows 10/11","Recommended, no admin rights needed"],["Windows (MSI)","For company deployment"],["macOS 11+","Apple Silicon and Intel"],["Debian, Ubuntu, Mint","sudo apt install ./Glasmail_*_amd64.deb"],["Fedora, openSUSE","sudo dnf install ./Glasmail-*.x86_64.rpm"],["Other distributions","Make executable and run"]]
  }
 };
-const MODS=["imap.rs","smtp.rs","oauth.rs","sanitize.rs","secrets.rs","sync.rs","ews/","ntlm.rs"];
+const GAL=["datenschutz.png","spaeter.png","anhaenge.png","newsletter.png","regeln.png","suche.png","identitaeten.png","senden-rueckgaengig.png"].map(f=>[f,1302,822]);
+const MODS=["imap.rs","smtp.rs","oauth.rs","sanitize.rs","secrets.rs","sync.rs","ews/","ntlm.rs","dav/","rules.rs","privacy.rs"];
 const PAT=["Glasmail_*_x64-setup.exe","Glasmail_*_x64_en-US.msi","Glasmail_*_universal.dmg","Glasmail_*_amd64.deb","Glasmail-*.x86_64.rpm","Glasmail_*_amd64.AppImage"];
 
 // Texte rund um die Versionshinweise
@@ -751,7 +795,8 @@ const renderData = () => {
   $("nOk").textContent=D.ok.length; $("nNo").textContent=D.no.length;
   $("keys").innerHTML = D.keys.map(k=>`<div><span>${k[0]}</span><kbd>${k[1]}</kbd></div>`).join('');
   $("req").innerHTML = D.req.map(r=>`<div><b>${r[0]}</b><span>${r[1]}</span></div>`).join('');
-  $("wip").innerHTML = D.wip.map(w=>`<div><h3>${ic(I[w[0]])}${w[1]}</h3><p>${w[2]}</p></div>`).join('');
+  $("comfort").innerHTML = D.wip.map(w=>`<div><h3>${ic(I[w[0]])}${w[1]}</h3><p>${w[2]}</p></div>`).join('');
+  $("gallery").innerHTML = GAL.map(g=>`<figure class="pic"><img src="img/${g[0]}" width="${g[1]}" height="${g[2]}" loading="lazy" alt="${D.gal[g[0]][1]}"><figcaption>${D.gal[g[0]][0]}</figcaption></figure>`).join('');
   $("ideas").innerHTML = D.ideas.map(w=>`<div><h3>${w[0]}</h3><p>${w[1]}</p></div>`).join('');
   $("files").innerHTML = D.files.map((f,i)=>`<a href="${R}"><b>${f[0]}</b><code id="fn${i}">${PAT[i]}</code><span>${f[1]}</span></a>`).join('');
   $("cp1").textContent=S[lang].copy; $("cp2").textContent=S[lang].copy;

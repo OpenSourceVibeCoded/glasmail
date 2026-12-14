@@ -6,15 +6,15 @@ Email client for Windows 10 and 11, macOS and Linux. The mail, account and stora
 
 Website: <https://opensourcevibecoded.github.io/glasmail/>
 
-> **Status: version 0.2.0 (pre-release).** According to the [release notes](https://github.com/OpenSourceVibeCoded/glasmail/releases), the following has been tested:
+> **Status: version 0.3.0 (pre-release).** According to the [release notes](https://github.com/OpenSourceVibeCoded/glasmail/releases), the following has been tested:
 > - Exchange (on-premises server) on Windows, successfully against an on-premises server; NTLM sign-in additionally against the official test values from the specification (MS-NLMP)
 > - fetching email with a Gmail account on Windows
 > - GMX and iCloud only up to sign-in so far: connection, TLS or STARTTLS with certificate validation, and correct detection of a rejected sign-in for IMAP and SMTP
 > - building and starting the app, and the unit tests (MIME parsing, HTML sanitizing, file names, SQLite separation, message building, NTLM etc.)
+> - CalDAV/CardDAV (new in 0.3.0) against a local Radicale server, not yet against iCloud or GMX
+> - the local convenience features (new in 0.3.0) only with sample data and automated tests, not yet against real mailboxes
 >
 > macOS and Linux are built with GitHub Actions but have not been tested by hand on those systems yet.
->
-> Since 0.2.0, `main` also has calendar and contacts via CalDAV/CardDAV for IMAP accounts. This is not part of any release yet; in 0.2.0 it is marked as "Coming soon".
 >
 > See [Status](#status).
 
@@ -34,7 +34,7 @@ macOS and Linux are built with GitHub Actions but have not been tested by hand o
 
 1. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
 2. Update `.github/release-notes.md`.
-3. Push a tag: `git tag v0.2.0 && git push origin v0.2.0`
+3. Push a tag: `git tag v0.3.0 && git push origin v0.3.0`
 
 The workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) does the rest:
 
@@ -101,7 +101,7 @@ cargo clippy --all-targets -- -D warnings           # lints
 | Reply, reply all, forward (incl. original attachments), new message, sending via SMTP | implemented |
 | Storing sent mail in the "Sent" folder via IMAP APPEND (not for Gmail, where the server does it) | implemented |
 | Local drafts (saved automatically) | implemented, **local only**, not synced with the server's Drafts folder |
-| Search by sender, subject and content | implemented, **local** over messages already loaded (content only if the message has been loaded). Understands simple German phrases such as „die Rechnung von letzter Woche“ (rule-based, no AI; only on `main`) |
+| Search by sender, subject and content | implemented, **local** over messages already loaded (content only if the message has been loaded). Understands simple German phrases such as „die Rechnung von letzter Woche“ (rule-based, no AI; since 0.3.0) |
 | Viewing attachments and saving them via the Windows save dialog; attaching files | implemented |
 | Displaying HTML mail safely, external images only on click | implemented |
 | Light/dark mode; frameless window with custom title bar; Acrylic background (Windows 11 from build 22523, otherwise Mica, or opaque on Windows 10); Windows accent color | implemented. The Snap Layouts flyout on hovering the maximize button is missing with the custom title bar; Win+arrow keys and dragging to the screen edge work. |
@@ -113,12 +113,12 @@ cargo clippy --all-targets -- -D warnings           # lints
 | HTML editor when composing | not implemented, plain-text mail is sent |
 | IMAP IDLE (push) | not implemented; sync every 5 minutes and with F5/F9 |
 | Exchange on-premises (2013/2016/2019/SE) via EWS: mail, calendar, contacts | implemented, tested successfully on Windows with an on-premises server (see "Exchange (on-premises server)") |
-| Calendar (day/work week/week/month, create/edit/delete events, accept/decline meetings) | implemented for Exchange accounts (since 0.2.0) and IMAP accounts with CalDAV (only on `main`, not in any release yet); data is loaded live, no offline storage |
-| Contacts (edit your own contacts, search the company directory) | implemented for Exchange accounts (since 0.2.0) and IMAP accounts with CardDAV (only on `main`, not in any release yet; company directory Exchange only); live, no offline storage |
-| Calendar/contacts via CalDAV/CardDAV for IMAP accounts (iCloud, GMX, other servers) | implemented on `main`, **not in any release yet** (marked "Coming soon" in 0.2.0); **tested against a local Radicale server, not yet against iCloud or GMX** (see "Calendar and contacts via CalDAV/CardDAV") |
+| Calendar (day/work week/week/month, create/edit/delete events, accept/decline meetings) | implemented for Exchange accounts (since 0.2.0) and IMAP accounts with CalDAV (since 0.3.0); data is loaded live, no offline storage |
+| Contacts (edit your own contacts, search the company directory) | implemented for Exchange accounts (since 0.2.0) and IMAP accounts with CardDAV (since 0.3.0; company directory Exchange only); live, no offline storage |
+| Calendar/contacts via CalDAV/CardDAV for IMAP accounts (iCloud, GMX, other servers) | implemented since 0.3.0; **tested against a local Radicale server, not yet against iCloud or GMX** (see "Calendar and contacts via CalDAV/CardDAV") |
 | Calendar/contacts for Gmail accounts | **Coming soon** – marked as such in the interface, not implemented |
 | Microsoft 365 / Outlook.com (Microsoft Graph, OAuth) | **Coming soon** – visible in the wizard but not selectable |
-| Snooze, undo send, attachments overview, newsletters & senders, local rules, quick actions, privacy overview, identities & signatures, favourites | implemented on `main`, **not in any release yet**; checked only with sample data and automated tests, not yet against real mailboxes (see “Local convenience features”) |
+| Snooze, undo send, attachments overview, newsletters & senders, local rules, quick actions, privacy overview, identities & signatures, favourites | implemented since 0.3.0; checked only with sample data and automated tests, not yet against real mailboxes (see “Local convenience features”) |
 | Multiple selection in the list | not implemented |
 | Code signing of the installers | not set up (SmartScreen warns on first launch) |
 
@@ -154,7 +154,7 @@ Server settings live exclusively in `src-tauri/src/providers.rs`, separate from 
 
 ### Calendar and contacts via CalDAV/CardDAV
 
-> Only on `main`, not part of any release yet. In 0.2.0 the feature is marked as "Coming soon".
+> Since 0.3.0. Tested against a local Radicale server, not yet against iCloud or GMX.
 
 IMAP accounts with a password can be extended with CalDAV and CardDAV via "Connect" in the calendar or contacts view. The same credentials as for email apply (user name: the email address).
 

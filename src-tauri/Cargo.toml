@@ -1,6 +1,6 @@
 [package]
 name = "glasmail"
-version = "0.2.0"
+version = "0.3.0"
 description = "Glasmail – E-Mail-Client für Windows, macOS und Linux"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/OpenSourceVibeCoded/glasmail"

@@ -1,4 +1,4 @@
-Glasmail 0.2.0 bringt Exchange für lokale Server mit E-Mail, Kalender und Kontakten sowie frei anpassbare Ansichten.
+Glasmail 0.3.0 bringt Kalender und Kontakte für IMAP-Konten (CalDAV/CardDAV) sowie zehn lokale Komfortfunktionen, darunter Später erinnern, Senden rückgängig machen und eine Datenschutzübersicht.
 
 ## Downloads
 
@@ -21,41 +21,35 @@ Prüfsummen stehen in `SHA256SUMS.txt`. Ein Update über eine vorhandene Install
 
 ## Neu in dieser Version
 
-- **Exchange (lokaler Server)** für Exchange 2013, 2016, 2019 und Subscription Edition über die Exchange-Webdienste (EWS):
-  - Einrichtung mit Benutzername (`DOMÄNE\Benutzer` oder `benutzer@firma.de`); die Serveradresse wird per Autodiscover gefunden oder von Hand eingetragen.
-  - Anmeldung per **NTLMv2** (auch mit *Extended Protection*) oder Basic, über HTTPS mit regulärer Zertifikatsprüfung.
-  - E-Mail: Ordner, Abgleich, Gelesen/Ungelesen, Verschieben, Löschen und Senden; die Kopie in „Gesendete Elemente“ legt der Server ab.
-- **Kalender** (für Exchange-Konten):
-  - Ansichten Tag, Arbeitswoche, Woche und Monat
-  - Termine anlegen, ändern und löschen, mit Ort, Erinnerung, Status und Teilnehmern
-  - Besprechungsanfragen zusagen, mit Vorbehalt zusagen oder absagen
-- **Kontakte** (für Exchange-Konten):
-  - Eigene Kontakte anlegen, bearbeiten und löschen
-  - Firmenadressbuch durchsuchen
-  - Direkt eine E-Mail an einen Kontakt schreiben
-- Neue **Bereichsleiste** links für E-Mail, Kalender und Kontakte (Strg+1, Strg+2, Strg+3).
-- **Anpassbare Ansichten** wie in Outlook und Evolution (Knopf „Ansicht“):
-  - Vorlagen Kompakt, Einzeln, Klassisch und Vorschau
-  - Lesebereich rechts, unten oder aus; bei „aus“ öffnet ein Doppelklick die Nachricht
-  - Nachrichtenliste mehrzeilig oder in Spalten: Spalten ein- und ausblenden, in der Breite ziehen, per Klick sortieren
-  - Sortieren nach Datum, Von, An, Betreff, Größe, Markierung, Anlage oder Ungelesen
-  - Filter: alle, ungelesen, markiert, mit Anlage
-  - Gruppen (z. B. „Heute“, „Gestern“) und Unterhaltungen, beides ein- und ausklappbar
-  - Dichte, Zeilen der Textvorschau, Textgröße, Absenderbilder, Beschriftungen der Befehlsleiste und Statusleiste einstellbar
-  - Sortierung und Filter merkt sich Glasmail pro Ordner, auf Wunsch für alle Ordner gleich
-- **Demnächst**, in der App als solches gekennzeichnet und noch ohne Funktion:
-  - Microsoft 365 / Outlook.com (Microsoft Graph)
-  - Kalender und Kontakte für IMAP-Konten über CalDAV/CardDAV (z. B. iCloud, GMX, Google)
+- **Kalender und Kontakte per CalDAV/CardDAV** für IMAP-Konten (z. B. iCloud, GMX oder eigene Server), über „Verbinden“ im Kalender bzw. in den Kontakten. Gmail bleibt vorerst ohne Kalender und Kontakte.
+- **Später erinnern:** Eine Nachricht wird in Glasmail ausgeblendet und erscheint zum gewählten Zeitpunkt wieder als ungelesen. Auf dem Server bleibt sie unverändert.
+- **Senden rückgängig machen:** Gesendet wird erst nach einer einstellbaren Wartezeit (Aus, 5, 10, 20 oder 30 Sekunden). Bis dahin lässt sich der Versand abbrechen oder sofort auslösen.
+- **Anhänge an einem Ort** (Strg+4): alle Anhänge aus allen Konten, nach Dateityp, Konto, Person und Text filterbar, mit Sprung zur Nachricht.
+- **Newsletter & Regeln:**
+  - Newsletter gesammelt anzeigen, mit „Abmelden“ (öffnet die Abmeldeseite oder bereitet eine Abmelde-Mail vor)
+  - Absender stummschalten (neue Mails gelten als gelesen) oder blockieren (neue Mails gehen in den Spam-Ordner)
+  - Lokale Regeln wie „Wenn Absender-Domain …, dann in Ordner … verschieben“
+- **Schnellaktionen:** Archivieren, Gelesen, Markieren, Verschieben, Löschen oder Später direkt an der Nachricht in der Liste, frei wählbar und optional mit Einzeltasten.
+- **Datenschutzübersicht** pro Nachricht: externe Bilder, mutmaßliche Zählpixel, auffällige Links, Tracking-Parameter, SPF/DKIM/DMARC-Ergebnis und riskante Anhangstypen.
+- **Identitäten und Signaturen:** mehrere Absenderadressen pro Konto, jeweils mit eigener Signatur.
+- **Favoriten:** wichtige Kontakte in der Seitenleiste, mit schnellem Zugriff auf ihre Nachrichten und Anhänge.
+- **Suche in natürlicher Sprache:** Angaben wie „die Rechnung von letzter Woche“ oder „von Lena mit PDF“ werden erkannt; die Deutung steht über den Treffern. Regelbasiert, keine KI.
+- Markieren per Strg+Umschalt+G.
 
 ## Teststand
 
-- Exchange (lokaler Server) wurde unter Windows mit einem On-Premises-Server erfolgreich getestet.
-- Die NTLM-Anmeldung ist zusätzlich gegen die offiziellen Testwerte aus der Spezifikation (MS-NLMP) geprüft.
+- CalDAV/CardDAV wurde gegen einen lokalen Radicale-Server getestet, noch nicht gegen iCloud oder GMX.
+- Die neuen Komfortfunktionen sind mit Beispieldaten und automatischen Tests geprüft, aber noch nicht gegen echte Postfächer.
+- Exchange (lokaler Server) wurde mit 0.2.0 unter Windows mit einem On-Premises-Server erfolgreich getestet; die NTLM-Anmeldung ist zusätzlich gegen die Testwerte der Spezifikation (MS-NLMP) geprüft.
 - Windows: E-Mail-Abruf mit einem Gmail-Konto erprobt. GMX und iCloud sind bisher nur bis zur Anmeldung getestet.
 - macOS und Linux werden per GitHub Actions gebaut, sind auf diesen Systemen aber noch nicht von Hand getestet.
 - Einschränkungen:
+  - Zurückstellen, Regeln, Stummschalten und Blockieren wirken nur in Glasmail und nur, solange Glasmail läuft; es werden keine Filter auf dem Server angelegt.
+  - „Abmelden“ öffnet nur die Abmeldeseite oder eine vorbereitete Mail; eine Abmeldung im Hintergrund gibt es nicht.
+  - Die Datenschutzübersicht ist eine heuristische Prüfung und ersetzt keinen Virenscanner.
+  - Zusätzliche Absenderadressen funktionieren nur, wenn der Mailserver das Senden damit erlaubt.
+  - Exchange-Konten: Anhänge erscheinen in der Übersicht erst, wenn die Nachricht geladen wurde.
   - Exchange-Server, die nur Kerberos erlauben, werden nicht unterstützt.
-  - Neue Termine sind immer Einzeltermine; Änderungen an einem Serientermin betreffen nur dieses Vorkommen.
   - Kalender und Kontakte werden live vom Server geladen und sind offline nicht verfügbar.
   - Entwürfe nur lokal, Suche nur über geladene Nachrichten, Senden nur als Nur-Text, kein POP3, kein IMAP IDLE.
 
