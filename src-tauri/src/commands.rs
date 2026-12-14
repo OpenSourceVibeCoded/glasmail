@@ -12,8 +12,10 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::db::{self, AccountInfo, Draft, EmailAddr, FolderInfo, MessageSummary, NewAccount};
+use crate::dav;
 use crate::error::{AppError, AppResult};
 use crate::ews;
+use crate::pim;
 use crate::imap::{self, ImapAuth};
 use crate::mime::{self, AttachmentInfo};
 use crate::oauth::GoogleOAuthStatus;
@@ -1127,19 +1129,56 @@ pub async fn add_exchange_account(app: AppHandle, state: State<'_, AppState>, in
     Ok(account.info())
 }
 
-/// Liefert den Client eines Exchange-Kontos; andere Konten haben (noch) keinen Kalender/Kontakte.
-async fn ews_client(state: &AppState, account_id: i64) -> AppResult<std::sync::Arc<ews::EwsClient>> {
+// ---------------------------------------------------------------------------
+// Kalender und Kontakte: Exchange (EWS) oder CalDAV/CardDAV
+// ---------------------------------------------------------------------------
+
+/// Zugang zu Kalender bzw. Kontakten eines Kontos.
+enum Pim {
+    Ews(std::sync::Arc<ews::EwsClient>),
+    Dav { client: dav::DavClient, home: url::Url, me: String },
+}
+
+async fn pim(state: &AppState, account_id: i64, kind: dav::Kind) -> AppResult<Pim> {
     let account = sync::account(state, account_id).await?;
-    if account.kind != db::AccountKind::Ews {
-        return Err(AppError::Validation(
-            "Kalender und Kontakte sind derzeit nur für Exchange-Konten verfügbar.".into(),
-        ));
+    if account.kind == db::AccountKind::Ews {
+        let c = state
+            .ews
+            .client(&account)
+            .await
+            .map_err(|e| sync::with_provider_hint(e, &account.provider, account.auth_kind))?;
+        return Ok(Pim::Ews(c));
     }
-    state
-        .ews
-        .client(&account)
-        .await
-        .map_err(|e| sync::with_provider_hint(e, &account.provider, account.auth_kind))
+    let home = match kind {
+        dav::Kind::Calendar => account.caldav_url.as_deref(),
+        dav::Kind::Contacts => account.carddav_url.as_deref(),
+    };
+    let Some(home) = home else {
+        return Err(AppError::Validation(match kind {
+            dav::Kind::Calendar => "Für dieses Konto ist kein Kalender verbunden.".into(),
+            dav::Kind::Contacts => "Für dieses Konto sind keine Kontakte verbunden.".into(),
+        }));
+    };
+    let home = dav::https_url(home)?;
+    let user = account.dav_username.clone().unwrap_or_else(|| account.email.clone());
+    let password = secrets::get_password(account.id)?;
+    Ok(Pim::Dav { client: dav::DavClient::new(&home, &user, &password)?, home, me: account.email })
+}
+
+/// IDs aus der Oberfläche: EWS-IDs bzw. Base64url-kodierte DAV-Adressen (Prüfung in `dav::decode_id`).
+fn check_pim_id(p: &Pim, id: &str) -> AppResult<()> {
+    match p {
+        Pim::Ews(_) => ews::check_id(id),
+        Pim::Dav { .. } => Ok(()),
+    }
+}
+
+#[tauri::command]
+pub async fn list_calendars(state: State<'_, AppState>, account_id: i64) -> AppResult<Vec<pim::CalendarInfo>> {
+    match pim(&state, account_id, dav::Kind::Calendar).await? {
+        Pim::Ews(_) => Ok(vec![pim::CalendarInfo { id: "default".into(), name: "Kalender".into(), color: None, read_only: false }]),
+        Pim::Dav { client, home, .. } => Ok(dav::calendar::infos(&dav::calendar::calendars(&client, &home).await?)),
+    }
 }
 
 #[tauri::command]
@@ -1148,9 +1187,11 @@ pub async fn list_calendar_events(
     account_id: i64,
     start: i64,
     end: i64,
-) -> AppResult<Vec<ews::calendar::CalendarEvent>> {
-    let c = ews_client(&state, account_id).await?;
-    ews::calendar::list(&c, start, end).await
+) -> AppResult<Vec<pim::CalendarEvent>> {
+    match pim(&state, account_id, dav::Kind::Calendar).await? {
+        Pim::Ews(c) => ews::calendar::list(&c, start, end).await,
+        Pim::Dav { client, home, me } => dav::calendar::list(&client, &home, &me, start, end).await,
+    }
 }
 
 #[tauri::command]
@@ -1158,10 +1199,13 @@ pub async fn get_calendar_event(
     state: State<'_, AppState>,
     account_id: i64,
     event_id: String,
-) -> AppResult<ews::calendar::CalendarEventDetail> {
-    ews::check_id(&event_id)?;
-    let c = ews_client(&state, account_id).await?;
-    ews::calendar::get(&c, &event_id).await
+) -> AppResult<pim::CalendarEventDetail> {
+    let p = pim(&state, account_id, dav::Kind::Calendar).await?;
+    check_pim_id(&p, &event_id)?;
+    match p {
+        Pim::Ews(c) => ews::calendar::get(&c, &event_id).await,
+        Pim::Dav { client, home, me } => dav::calendar::get(&client, &home, &me, &event_id).await,
+    }
 }
 
 /// Legt einen Termin an (ohne `event_id`) oder ändert ihn; liefert die Termin-ID.
@@ -1170,22 +1214,30 @@ pub async fn save_calendar_event(
     state: State<'_, AppState>,
     account_id: i64,
     event_id: Option<String>,
-    input: ews::calendar::EventInput,
+    input: pim::EventInput,
 ) -> AppResult<String> {
-    let c = ews_client(&state, account_id).await?;
-    match event_id {
-        Some(id) => {
-            ews::check_id(&id)?;
-            let existing = ews::calendar::get(&c, &id).await?;
-            if existing.event.is_meeting && !existing.event.is_organizer {
-                return Err(AppError::Validation(
-                    "Diesen Termin hat jemand anderes organisiert – er kann hier nur zugesagt oder abgesagt werden.".into(),
-                ));
+    let p = pim(&state, account_id, dav::Kind::Calendar).await?;
+    if let Some(id) = &event_id {
+        check_pim_id(&p, id)?;
+    }
+    match p {
+        Pim::Ews(c) => match event_id {
+            Some(id) => {
+                let existing = ews::calendar::get(&c, &id).await?;
+                if existing.event.is_meeting && !existing.event.is_organizer {
+                    return Err(AppError::Validation(
+                        "Diesen Termin hat jemand anderes organisiert – er kann hier nur zugesagt oder abgesagt werden.".into(),
+                    ));
+                }
+                ews::calendar::update(&c, &id, &input, existing.event.is_meeting).await?;
+                Ok(id)
             }
-            ews::calendar::update(&c, &id, &input, existing.event.is_meeting).await?;
-            Ok(id)
-        }
-        None => ews::calendar::create(&c, &input).await,
+            None => ews::calendar::create(&c, &input).await,
+        },
+        Pim::Dav { client, home, .. } => match event_id {
+            Some(id) => dav::calendar::update(&client, &home, &id, &input).await,
+            None => dav::calendar::create(&client, &home, &input).await,
+        },
     }
 }
 
@@ -1196,9 +1248,12 @@ pub async fn delete_calendar_event(
     event_id: String,
     send_cancellations: bool,
 ) -> AppResult<()> {
-    ews::check_id(&event_id)?;
-    let c = ews_client(&state, account_id).await?;
-    ews::calendar::delete(&c, &event_id, send_cancellations).await
+    let p = pim(&state, account_id, dav::Kind::Calendar).await?;
+    check_pim_id(&p, &event_id)?;
+    match p {
+        Pim::Ews(c) => ews::calendar::delete(&c, &event_id, send_cancellations).await,
+        Pim::Dav { client, home, .. } => dav::calendar::delete(&client, &home, &event_id).await,
+    }
 }
 
 #[tauri::command]
@@ -1208,29 +1263,36 @@ pub async fn respond_calendar_event(
     event_id: String,
     response: String,
 ) -> AppResult<()> {
-    ews::check_id(&event_id)?;
     if !matches!(response.as_str(), "accept" | "tentative" | "decline") {
         return Err(AppError::Validation("Unbekannte Antwort.".into()));
     }
-    let c = ews_client(&state, account_id).await?;
-    ews::calendar::respond(&c, &event_id, &response).await
+    match pim(&state, account_id, dav::Kind::Calendar).await? {
+        Pim::Ews(c) => {
+            ews::check_id(&event_id)?;
+            ews::calendar::respond(&c, &event_id, &response).await
+        }
+        Pim::Dav { .. } => Err(AppError::Validation(
+            "Antworten auf Einladungen sind für diesen Kalender noch nicht verfügbar.".into(),
+        )),
+    }
 }
 
 #[tauri::command]
-pub async fn list_contacts(state: State<'_, AppState>, account_id: i64) -> AppResult<Vec<ews::contacts::ContactSummary>> {
-    let c = ews_client(&state, account_id).await?;
-    ews::contacts::list(&c).await
+pub async fn list_contacts(state: State<'_, AppState>, account_id: i64) -> AppResult<Vec<pim::ContactSummary>> {
+    match pim(&state, account_id, dav::Kind::Contacts).await? {
+        Pim::Ews(c) => ews::contacts::list(&c).await,
+        Pim::Dav { client, home, .. } => dav::contacts::list(&client, &home).await,
+    }
 }
 
 #[tauri::command]
-pub async fn get_contact(
-    state: State<'_, AppState>,
-    account_id: i64,
-    contact_id: String,
-) -> AppResult<ews::contacts::ContactDetail> {
-    ews::check_id(&contact_id)?;
-    let c = ews_client(&state, account_id).await?;
-    ews::contacts::get(&c, &contact_id).await
+pub async fn get_contact(state: State<'_, AppState>, account_id: i64, contact_id: String) -> AppResult<pim::ContactDetail> {
+    let p = pim(&state, account_id, dav::Kind::Contacts).await?;
+    check_pim_id(&p, &contact_id)?;
+    match p {
+        Pim::Ews(c) => ews::contacts::get(&c, &contact_id).await,
+        Pim::Dav { client, home, .. } => dav::contacts::get(&client, &home, &contact_id).await,
+    }
 }
 
 #[tauri::command]
@@ -1238,24 +1300,42 @@ pub async fn save_contact(
     state: State<'_, AppState>,
     account_id: i64,
     contact_id: Option<String>,
-    fields: ews::contacts::ContactFields,
+    fields: pim::ContactFields,
+    version: Option<String>,
 ) -> AppResult<String> {
-    let c = ews_client(&state, account_id).await?;
-    match contact_id {
-        Some(id) => {
-            ews::check_id(&id)?;
-            ews::contacts::update(&c, &id, &fields).await?;
-            Ok(id)
-        }
-        None => ews::contacts::create(&c, &fields).await,
+    if version.as_ref().is_some_and(|v| v.len() > 512) {
+        return Err(AppError::Validation("Ungültiger Versionsstand.".into()));
+    }
+    let p = pim(&state, account_id, dav::Kind::Contacts).await?;
+    if let Some(id) = &contact_id {
+        check_pim_id(&p, id)?;
+    }
+    match p {
+        Pim::Ews(c) => match contact_id {
+            Some(id) => {
+                ews::contacts::update(&c, &id, &fields).await?;
+                Ok(id)
+            }
+            None => ews::contacts::create(&c, &fields).await,
+        },
+        Pim::Dav { client, home, .. } => match contact_id {
+            Some(id) => {
+                dav::contacts::update(&client, &home, &id, &fields, version.as_deref()).await?;
+                Ok(id)
+            }
+            None => dav::contacts::create(&client, &home, &fields).await,
+        },
     }
 }
 
 #[tauri::command]
 pub async fn delete_contact(state: State<'_, AppState>, account_id: i64, contact_id: String) -> AppResult<()> {
-    ews::check_id(&contact_id)?;
-    let c = ews_client(&state, account_id).await?;
-    ews::contacts::delete(&c, &contact_id).await
+    let p = pim(&state, account_id, dav::Kind::Contacts).await?;
+    check_pim_id(&p, &contact_id)?;
+    match p {
+        Pim::Ews(c) => ews::contacts::delete(&c, &contact_id).await,
+        Pim::Dav { client, home, .. } => dav::contacts::delete(&client, &home, &contact_id).await,
+    }
 }
 
 #[tauri::command]
@@ -1263,14 +1343,121 @@ pub async fn search_directory(
     state: State<'_, AppState>,
     account_id: i64,
     query: String,
-) -> AppResult<Vec<ews::contacts::ContactSummary>> {
+) -> AppResult<Vec<pim::ContactSummary>> {
     let q = query.trim();
     if q.chars().count() < 2 {
         return Ok(vec![]);
     }
     ensure_len(q, 200, "Der Suchbegriff")?;
-    let c = ews_client(&state, account_id).await?;
-    ews::contacts::resolve(&c, q).await
+    match pim(&state, account_id, dav::Kind::Contacts).await? {
+        Pim::Ews(c) => ews::contacts::resolve(&c, q).await,
+        Pim::Dav { .. } => Err(AppError::Validation("Ein Firmenadressbuch gibt es nur bei Exchange-Konten.".into())),
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DavConnectResult {
+    calendar: bool,
+    contacts: bool,
+    calendar_error: Option<String>,
+    contacts_error: Option<String>,
+}
+
+async fn discover_one(starts: &[String], user: &str, password: &str, kind: dav::Kind) -> AppResult<String> {
+    let mut last = None;
+    for s in starts {
+        let url = dav::https_url(s)?;
+        let c = dav::DavClient::new(&url, user, password)?;
+        match dav::discover(&c, std::slice::from_ref(&url), kind).await {
+            Ok(home) => {
+                // Mindestens eine Collection muss lesbar sein
+                dav::collections(&c, &home, kind).await?;
+                return Ok(home.to_string());
+            }
+            Err(e @ AppError::Auth(_)) => return Err(e),
+            Err(e) => last = Some(e),
+        }
+    }
+    Err(last.unwrap_or_else(|| AppError::Validation("Keine Serveradresse angegeben.".into())))
+}
+
+/// Verbindet Kalender und Kontakte eines IMAP-Kontos per CalDAV/CardDAV (gleiche Zugangsdaten wie für E-Mail).
+#[tauri::command]
+pub async fn connect_dav(
+    state: State<'_, AppState>,
+    account_id: i64,
+    calendar_url: Option<String>,
+    contacts_url: Option<String>,
+) -> AppResult<DavConnectResult> {
+    let account = sync::account(&state, account_id).await?;
+    if account.kind != db::AccountKind::Imap {
+        return Err(AppError::Validation("Exchange-Konten haben Kalender und Kontakte bereits über EWS.".into()));
+    }
+    if account.auth_kind != AuthKind::Password {
+        return Err(AppError::Validation(
+            "Google-Kalender und -Kontakte sind noch nicht verfügbar: Google erlaubt CalDAV/CardDAV nur mit zusätzlichen OAuth-Berechtigungen, die Glasmail noch nicht anfragt.".into(),
+        ));
+    }
+    let clean = |u: Option<String>| -> AppResult<Option<String>> {
+        match u.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            Some(s) => {
+                ensure_len(s, 2000, "Die Adresse")?;
+                Ok(Some(dav::https_url(s)?.to_string()))
+            }
+            None => Ok(None),
+        }
+    };
+    let cal_override = clean(calendar_url)?;
+    let card_override = clean(contacts_url)?;
+    let preset = providers::dav_starts(&account.provider, &account.email);
+    let (cal_starts, card_starts, user) = match (&preset, &cal_override, &card_override) {
+        (Ok(p), _, _) => (
+            cal_override.clone().map(|u| vec![u]).unwrap_or_else(|| p.calendar.clone()),
+            card_override.clone().map(|u| vec![u]).unwrap_or_else(|| p.contacts.clone()),
+            p.username.clone(),
+        ),
+        (Err(e), None, None) => return Err(e.clone()),
+        (Err(_), c, k) => (c.clone().into_iter().collect(), k.clone().into_iter().collect(), account.email.clone()),
+    };
+    let password = secrets::get_password(account.id)?;
+    let (cal, card) = tokio::join!(
+        discover_one(&cal_starts, &user, &password, dav::Kind::Calendar),
+        discover_one(&card_starts, &user, &password, dav::Kind::Contacts)
+    );
+    let hint = |e: AppError| sync::with_provider_hint(e, &account.provider, account.auth_kind).to_string();
+    let cal_url = cal.as_ref().ok().cloned();
+    let card_url = card.as_ref().ok().cloned();
+    if cal_url.is_some() || card_url.is_some() {
+        // Bereits verbundene Teile bleiben erhalten, wenn ihr erneuter Test fehlschlägt
+        let c1 = cal_url.clone().or_else(|| account.caldav_url.clone());
+        let c2 = card_url.clone().or_else(|| account.carddav_url.clone());
+        let u = user.clone();
+        state.db.call(move |c| db::set_dav(c, account_id, c1.as_deref(), c2.as_deref(), Some(&u))).await?;
+        log::info!(
+            "Konto {account_id}: Kalender {} / Kontakte {} verbunden",
+            if cal_url.is_some() { "ja" } else { "nein" },
+            if card_url.is_some() { "ja" } else { "nein" }
+        );
+    } else if let (Err(e), Err(_)) = (&cal, &card) {
+        return Err(sync::with_provider_hint(e.clone(), &account.provider, account.auth_kind));
+    }
+    Ok(DavConnectResult {
+        calendar: cal_url.is_some(),
+        contacts: card_url.is_some(),
+        calendar_error: cal.err().map(hint),
+        contacts_error: card.err().map(hint),
+    })
+}
+
+/// Trennt Kalender und Kontakte (CalDAV/CardDAV) eines Kontos; auf dem Server wird nichts gelöscht.
+#[tauri::command]
+pub async fn disconnect_dav(state: State<'_, AppState>, account_id: i64) -> AppResult<()> {
+    let account = sync::account(&state, account_id).await?;
+    if account.kind != db::AccountKind::Imap {
+        return Err(AppError::Validation("Bei Exchange-Konten lassen sich Kalender und Kontakte nicht trennen.".into()));
+    }
+    state.db.call(move |c| db::set_dav(c, account_id, None, None, None)).await
 }
 
 #[cfg(test)]

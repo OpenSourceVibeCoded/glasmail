@@ -9,10 +9,13 @@
 //! - `mime`/`sanitize` Nachrichten auswerten und HTML entschärfen
 //! - `sync`       Abgleich und Verbindungsverwaltung
 //! - `ews`/`ntlm` Exchange Web Services (lokale Exchange-Server) mit NTLMv2-Anmeldung
-//! - `xml`        kleiner XML-Baum für EWS-Antworten
+//! - `dav`        CalDAV/CardDAV (Kalender und Kontakte für IMAP-Konten)
+//! - `pim`        gemeinsame Kalender-/Kontakttypen für EWS und DAV
+//! - `xml`        kleiner XML-Baum für EWS- und WebDAV-Antworten
 //! - `commands`   validierte Tauri-Kommandos für die Oberfläche
 
 mod commands;
+mod dav;
 mod db;
 mod error;
 mod ews;
@@ -22,6 +25,7 @@ mod live_tests;
 mod mime;
 mod ntlm;
 mod oauth;
+mod pim;
 mod providers;
 mod sanitize;
 mod secrets;
@@ -124,6 +128,7 @@ pub fn run() {
             commands::delete_draft,
             commands::send_message,
             commands::add_exchange_account,
+            commands::list_calendars,
             commands::list_calendar_events,
             commands::get_calendar_event,
             commands::save_calendar_event,
@@ -134,6 +139,8 @@ pub fn run() {
             commands::save_contact,
             commands::delete_contact,
             commands::search_directory,
+            commands::connect_dav,
+            commands::disconnect_dav,
         ])
         .run(tauri::generate_context!())
         .expect("Glasmail konnte nicht gestartet werden");

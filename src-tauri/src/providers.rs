@@ -7,6 +7,15 @@
 //! - GMX:    imap.gmx.net:993 (SSL/TLS), mail.gmx.net:587 (STARTTLS); IMAP-Zugriff muss im GMX-Postfach aktiviert sein
 //! - GMX international (gmx.com): imap.gmx.com:993 (SSL/TLS), mail.gmx.com:587 (STARTTLS)
 //! - iCloud: imap.mail.me.com:993 (SSL/TLS), smtp.mail.me.com:587 (STARTTLS); app-spezifisches Passwort
+//!
+//! Kalender/Kontakte (CalDAV/CardDAV) – nur Startadressen, der Rest wird nach RFC 6764 ermittelt:
+//! - iCloud: https://caldav.icloud.com, https://contacts.icloud.com (app-spezifisches Passwort)
+//! - GMX (.de/.net/.at/.ch): https://caldav.gmx.net, https://carddav.gmx.net
+//!   (DAVx⁵-Kompatibilitätsliste; GMX selbst nennt in der englischen Hilfe die .com-Hosts)
+//! - GMX (gmx.com): https://caldav.gmx.com, https://carddav.gmx.com (support.gmx.com)
+//! - Gmail: nur mit OAuth und zusätzlichen Google-Berechtigungen möglich – noch nicht umgesetzt
+//! - Andere: https://<Domain der E-Mail-Adresse>/.well-known/caldav bzw. /carddav oder eine
+//!   von Hand eingetragene Adresse
 
 use serde::{Deserialize, Serialize};
 
@@ -216,6 +225,35 @@ pub fn validate_port(port: u32) -> AppResult<u16> {
     } else {
         Err(AppError::Validation("Der Port muss zwischen 1 und 65535 liegen.".into()))
     }
+}
+
+/// Startadressen für CalDAV/CardDAV eines Anbieters.
+pub struct DavStarts {
+    pub calendar: Vec<String>,
+    pub contacts: Vec<String>,
+    /// Benutzername für CalDAV/CardDAV (bei allen unterstützten Anbietern die volle Adresse)
+    pub username: String,
+}
+
+/// Liefert die Startadressen oder einen Hinweis, warum Kalender/Kontakte (noch) nicht gehen.
+pub fn dav_starts(provider: &str, email: &str) -> AppResult<DavStarts> {
+    let username = email.to_string();
+    let (cal, card): (Vec<String>, Vec<String>) = match provider {
+        "icloud" => (vec!["https://caldav.icloud.com/".into()], vec!["https://contacts.icloud.com/".into()]),
+        "gmx" => (vec!["https://caldav.gmx.net/".into()], vec!["https://carddav.gmx.net/".into()]),
+        "gmx_com" => (vec!["https://caldav.gmx.com/".into()], vec!["https://carddav.gmx.com/".into()]),
+        "gmail" => {
+            return Err(AppError::Validation(
+                "Google-Kalender und -Kontakte sind noch nicht verfügbar: Google erlaubt CalDAV/CardDAV nur mit zusätzlichen OAuth-Berechtigungen, die Glasmail noch nicht anfragt.".into(),
+            ))
+        }
+        "exchange" => return Err(AppError::Validation("Exchange-Konten haben Kalender und Kontakte bereits über EWS.".into())),
+        _ => {
+            let d = domain_of(email).ok_or_else(|| AppError::Validation("Ungültige E-Mail-Adresse.".into()))?;
+            (vec![format!("https://{d}/")], vec![format!("https://{d}/")])
+        }
+    };
+    Ok(DavStarts { calendar: cal, contacts: card, username })
 }
 
 #[cfg(test)]

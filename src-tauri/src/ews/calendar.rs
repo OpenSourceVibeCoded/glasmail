@@ -1,61 +1,13 @@
 //! Kalender über EWS: Zeitraum lesen (Serien werden vom Server aufgelöst), Termin lesen,
 //! anlegen, ändern, löschen sowie Besprechungsanfragen beantworten.
 
-use serde::{Deserialize, Serialize};
-
 use super::mail::mailbox;
 use super::{first_ok, fmt_time, local_timezone_id, parse_time, EwsClient};
 use crate::db::EmailAddr;
 use crate::error::{AppError, AppResult};
 use crate::xml::{self, Element};
 
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CalendarEvent {
-    pub id: String,
-    pub subject: String,
-    pub start: i64,
-    pub end: i64,
-    pub all_day: bool,
-    pub location: String,
-    pub organizer: String,
-    pub is_meeting: bool,
-    pub is_recurring: bool,
-    pub is_cancelled: bool,
-    /// Organizer, Accept, Tentative, Decline, NoResponseReceived, Unknown
-    pub my_response: String,
-    /// Free, Tentative, Busy, OOF, WorkingElsewhere, NoData
-    pub free_busy: String,
-    pub is_organizer: bool,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CalendarEventDetail {
-    #[serde(flatten)]
-    pub event: CalendarEvent,
-    pub body: String,
-    pub required: Vec<EmailAddr>,
-    pub optional: Vec<EmailAddr>,
-    pub reminder_set: bool,
-    pub reminder_minutes: i32,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EventInput {
-    pub subject: String,
-    pub location: String,
-    pub start: i64,
-    pub end: i64,
-    pub all_day: bool,
-    /// None = Beschreibung unverändert lassen (beim Bearbeiten)
-    pub body: Option<String>,
-    /// Pflichtteilnehmer (E-Mail-Adressen); nicht leer → Besprechungsanfrage
-    pub attendees: Vec<String>,
-    pub reminder_minutes: Option<i32>,
-    pub free_busy: String,
-}
+pub use crate::pim::{CalendarEvent, CalendarEventDetail, EventInput};
 
 const VIEW_FIELDS: &str = concat!(
     r#"<t:FieldURI FieldURI="item:Subject"/><t:FieldURI FieldURI="calendar:Start"/><t:FieldURI FieldURI="calendar:End"/>"#,
@@ -80,6 +32,12 @@ fn parse_event(e: &Element) -> Option<CalendarEvent> {
         is_recurring: e.bool_of("IsRecurring"),
         is_cancelled: e.bool_of("IsCancelled"),
         is_organizer: !is_meeting || my_response == "Organizer",
+        can_edit: !is_meeting || my_response == "Organizer",
+        can_respond: is_meeting && my_response != "Organizer" && !e.bool_of("IsCancelled"),
+        delete_series: false,
+        calendar_id: "default".into(),
+        calendar_name: String::new(),
+        color: None,
         my_response,
         free_busy: e.text_of("LegacyFreeBusyStatus"),
     })
@@ -127,31 +85,12 @@ pub async fn get(c: &EwsClient, id: &str) -> AppResult<CalendarEventDetail> {
         optional: attendees(item, "OptionalAttendees"),
         reminder_set: item.bool_of("ReminderIsSet"),
         reminder_minutes: item.text_of("ReminderMinutesBeforeStart").parse().unwrap_or(15),
+        version: None,
+        can_invite: true,
     })
 }
 
-fn validate(input: &EventInput) -> AppResult<()> {
-    if input.subject.trim().is_empty() {
-        return Err(AppError::Validation("Bitte geben Sie einen Titel ein.".into()));
-    }
-    if input.subject.len() > 255 || input.location.len() > 255 {
-        return Err(AppError::Validation("Titel oder Ort sind zu lang.".into()));
-    }
-    if input.end <= input.start {
-        return Err(AppError::Validation("Das Ende muss nach dem Beginn liegen.".into()));
-    }
-    if input.body.as_ref().is_some_and(|b| b.len() > 1_000_000) || input.attendees.len() > 500 {
-        return Err(AppError::Validation("Der Termin ist zu umfangreich.".into()));
-    }
-    if !matches!(input.free_busy.as_str(), "Free" | "Tentative" | "Busy" | "OOF" | "WorkingElsewhere") {
-        return Err(AppError::Validation("Ungültiger Status.".into()));
-    }
-    for a in &input.attendees {
-        a.parse::<lettre::Address>()
-            .map_err(|_| AppError::Validation(format!("„{a}“ ist keine gültige E-Mail-Adresse.")))?;
-    }
-    Ok(())
-}
+use crate::pim::validate_event as validate;
 
 fn attendees_xml(list: &[String]) -> String {
     let inner: String = list
@@ -311,6 +250,8 @@ mod tests {
             attendees: vec!["a@b.de".into()],
             reminder_minutes: Some(15),
             free_busy: "Busy".into(),
+            calendar_id: None,
+            version: None,
         };
         assert!(validate(&i).is_ok());
         i.end = 50;

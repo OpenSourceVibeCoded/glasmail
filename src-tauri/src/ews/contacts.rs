@@ -1,60 +1,12 @@
 //! Kontakte über EWS: Kontakte-Ordner des Postfachs (lesen, anlegen, ändern, löschen)
 //! und Suche im Firmenadressbuch (ResolveNames, nur lesend).
 
-use serde::{Deserialize, Serialize};
-
 use super::{check, first_ok, response_messages, EwsClient};
 use crate::error::{AppError, AppResult};
 use crate::xml::{self, Element};
 
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ContactSummary {
-    /// Leer bei Einträgen aus dem Firmenadressbuch (nicht bearbeitbar)
-    pub id: String,
-    pub display_name: String,
-    pub given_name: String,
-    pub surname: String,
-    pub company: String,
-    pub job_title: String,
-    pub email: String,
-    pub phone: String,
-    pub is_group: bool,
-    /// "mailbox" oder "directory"
-    pub source: &'static str,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct ContactFields {
-    pub given_name: String,
-    pub surname: String,
-    pub display_name: String,
-    pub company: String,
-    pub department: String,
-    pub job_title: String,
-    pub email1: String,
-    pub email2: String,
-    pub email3: String,
-    pub business_phone: String,
-    pub mobile_phone: String,
-    pub home_phone: String,
-    pub street: String,
-    pub postal_code: String,
-    pub city: String,
-    pub country: String,
-    pub notes: String,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ContactDetail {
-    pub id: String,
-    pub is_group: bool,
-    pub source: &'static str,
-    #[serde(flatten)]
-    pub fields: ContactFields,
-}
+pub use crate::pim::{ContactDetail, ContactFields, ContactSummary};
+use crate::pim::{contact_display_name as display_name, validate_contact as validate};
 
 fn entry(e: &Element, dict: &str, key: &str) -> String {
     e.child(dict)
@@ -170,41 +122,9 @@ pub async fn get(c: &EwsClient, id: &str) -> AppResult<ContactDetail> {
         is_group: item.name == "DistributionList",
         source: "mailbox",
         fields: fields_of(item),
+        version: None,
+        editable: item.name != "DistributionList",
     })
-}
-
-fn validate(f: &ContactFields) -> AppResult<()> {
-    let all = [
-        &f.given_name, &f.surname, &f.display_name, &f.company, &f.department, &f.job_title, &f.email1, &f.email2,
-        &f.email3, &f.business_phone, &f.mobile_phone, &f.home_phone, &f.street, &f.postal_code, &f.city, &f.country,
-    ];
-    if all.iter().any(|v| v.len() > 255) || f.notes.len() > 100_000 {
-        return Err(AppError::Validation("Ein Feld ist zu lang.".into()));
-    }
-    if display_name(f).is_empty() {
-        return Err(AppError::Validation("Bitte geben Sie mindestens einen Namen oder eine Firma ein.".into()));
-    }
-    for e in [&f.email1, &f.email2, &f.email3] {
-        if !e.trim().is_empty() {
-            e.trim()
-                .parse::<lettre::Address>()
-                .map_err(|_| AppError::Validation(format!("„{}“ ist keine gültige E-Mail-Adresse.", e.trim())))?;
-        }
-    }
-    Ok(())
-}
-
-fn display_name(f: &ContactFields) -> String {
-    let explicit = f.display_name.trim();
-    if !explicit.is_empty() {
-        return explicit.to_string();
-    }
-    let full = format!("{} {}", f.given_name.trim(), f.surname.trim()).trim().to_string();
-    if full.is_empty() {
-        f.company.trim().to_string()
-    } else {
-        full
-    }
 }
 
 fn opt(tag: &str, v: &str) -> String {

@@ -2860,3 +2860,76 @@ body.dragging * {
 .contact-editor .form-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+
+/* ----------------------------------------------------------------- CalDAV/CardDAV */
+
+.cal-event {
+  border-left-color: var(--ev, var(--accent-fg));
+  background: color-mix(in srgb, var(--ev, var(--accent)) 24%, var(--bg-content));
+}
+.cal-event:hover {
+  background: color-mix(in srgb, var(--ev, var(--accent)) 34%, var(--bg-content));
+}
+.cal-event.tentative {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ev, var(--accent)) 18%, var(--bg-content)) 0 6px,
+    color-mix(in srgb, var(--ev, var(--accent)) 8%, var(--bg-content)) 6px 12px
+  );
+}
+.cal-event.free {
+  background: var(--bg-content);
+  border-color: color-mix(in srgb, var(--ev, var(--accent)) 45%, transparent);
+  border-left-color: var(--ev, var(--accent-fg));
+}
+.cal-dot {
+  background: var(--ev, var(--accent-fg));
+}
+.cal-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.cal-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cal-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--ev, var(--accent-fg));
+}
+.dav-form {
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  text-align: left;
+}
+.dav-form .primary-btn {
+  align-self: center;
+}
+.dav-form input {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--hairline-strong);
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+}
+.dav-adv {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: center;
+}

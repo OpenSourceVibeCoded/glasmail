@@ -1,5 +1,5 @@
-// Kontakte (Exchange über EWS): eigener Kontakte-Ordner (bearbeitbar) und Firmenadressbuch
-// (nur lesend, Suche per ResolveNames). Daten werden live vom Server geholt.
+// Kontakte: Exchange (eigener Kontakte-Ordner und Firmenadressbuch) oder CardDAV
+// (alle Adressbücher des Kontos). Daten werden live vom Server geholt.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import {
@@ -22,6 +22,7 @@ import { api, errorMessage } from "../api";
 import type { Account, ContactDetail, ContactFields, ContactSummary } from "../types";
 import { Avatar } from "./Avatar";
 import { ComingSoon } from "./ComingSoon";
+import { DavConnect } from "./DavConnect";
 
 type Source = "mailbox" | "directory";
 
@@ -53,11 +54,12 @@ interface Props {
   onToast: (text: string, kind?: "info" | "error") => void;
   onCompose: (accountId: number, to: string) => void;
   onAddAccount: () => void;
+  onAccountsChanged: () => void;
 }
 
-export function ContactsView({ accounts, onToast, onCompose, onAddAccount }: Props) {
-  const ewsAccounts = accounts.filter((a) => a.kind === "ews");
-  const [accountId, setAccountId] = useState<number | null>(() => ewsAccounts[0]?.id ?? accounts[0]?.id ?? null);
+export function ContactsView({ accounts, onToast, onCompose, onAddAccount, onAccountsChanged }: Props) {
+  const withContacts = accounts.filter((a) => a.hasContacts);
+  const [accountId, setAccountId] = useState<number | null>(() => withContacts[0]?.id ?? accounts[0]?.id ?? null);
   const account = accounts.find((a) => a.id === accountId) ?? null;
   const [source, setSource] = useState<Source>("mailbox");
   const [contacts, setContacts] = useState<ContactSummary[]>([]);
@@ -66,19 +68,20 @@ export function ContactsView({ accounts, onToast, onCompose, onAddAccount }: Pro
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<ContactSummary | null>(null);
-  const [editor, setEditor] = useState<{ id: string | null; fields: ContactFields } | null>(null);
+  const [editor, setEditor] = useState<{ id: string | null; fields: ContactFields; version: string | null } | null>(null);
   const [reload, setReload] = useState(0);
   const dirReq = useRef(0);
 
   useEffect(() => {
-    if (accountId == null || !accounts.some((a) => a.id === accountId)) setAccountId(ewsAccounts[0]?.id ?? accounts[0]?.id ?? null);
+    if (accountId == null || !accounts.some((a) => a.id === accountId)) setAccountId(withContacts[0]?.id ?? accounts[0]?.id ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accounts]);
 
   const isEws = account?.kind === "ews";
+  const connected = account?.hasContacts === true;
 
   const loadContacts = useCallback(async () => {
-    if (!account || account.kind !== "ews") return;
+    if (!account || !account.hasContacts) return;
     setLoading(true);
     setError(null);
     try {
@@ -142,7 +145,7 @@ export function ContactsView({ accounts, onToast, onCompose, onAddAccount }: Pro
 
   const header = (
     <header className="commandbar">
-      <button className="cmd-new" onClick={() => setEditor({ id: null, fields: { ...EMPTY } })} disabled={!isEws} title="Neuer Kontakt">
+      <button className="cmd-new" onClick={() => setEditor({ id: null, fields: { ...EMPTY }, version: null })} disabled={!connected} title="Neuer Kontakt">
         <Plus size={16} /> Neuer Kontakt
       </button>
       <div className="toolbar-sep" />
@@ -157,7 +160,7 @@ export function ContactsView({ accounts, onToast, onCompose, onAddAccount }: Pro
         </div>
       )}
       <div className="commandbar-spacer" />
-      {isEws && source === "mailbox" && (
+      {connected && source === "mailbox" && (
         <button className="icon-btn" onClick={() => setReload((n) => n + 1)} title="Aktualisieren">
           <RefreshCw size={15} className={loading ? "spin" : ""} />
         </button>
@@ -165,24 +168,18 @@ export function ContactsView({ accounts, onToast, onCompose, onAddAccount }: Pro
       {accounts.length > 1 && (
         <select className="cal-account" value={account.id} onChange={(e) => { setAccountId(Number(e.target.value)); setSelected(null); }} aria-label="Konto">
           {accounts.map((a) => (
-            <option key={a.id} value={a.id}>{a.email}{a.kind === "ews" ? "" : " (Demnächst)"}</option>
+            <option key={a.id} value={a.id}>{a.email}{a.hasContacts ? "" : " (nicht verbunden)"}</option>
           ))}
         </select>
       )}
     </header>
   );
 
-  if (!isEws) {
+  if (!connected) {
     return (
       <div className="module">
         {header}
-        <ComingSoon icon={<BookUser size={28} />} title="Kontakte für dieses Konto – Demnächst" soon>
-          <p>
-            Für {account.email} sind noch keine Kontakte verfügbar. Die Anbindung per CardDAV (z. B. iCloud, GMX, Google) ist
-            geplant, aber noch nicht umgesetzt.
-          </p>
-          <p>Kontakte werden derzeit für Exchange-Konten (lokaler Server) unterstützt.</p>
-        </ComingSoon>
+        <DavConnect account={account} icon={<BookUser size={28} />} onConnected={onAccountsChanged} />
       </div>
     );
   }
@@ -242,7 +239,7 @@ export function ContactsView({ accounts, onToast, onCompose, onAddAccount }: Pro
               accountId={account.id}
               summary={selected}
               onCompose={(to) => onCompose(account.id, to)}
-              onEdit={(id, fields) => setEditor({ id, fields })}
+              onEdit={(id, fields, version) => setEditor({ id, fields, version })}
               onDeleted={() => { setSelected(null); setReload((n) => n + 1); onToast("Kontakt gelöscht."); }}
               onToast={onToast}
             />
@@ -259,6 +256,7 @@ export function ContactsView({ accounts, onToast, onCompose, onAddAccount }: Pro
           accountId={account.id}
           contactId={editor.id}
           initial={editor.fields}
+          version={editor.version}
           onClose={() => setEditor(null)}
           onSaved={(id, f) => {
             setEditor(null);
@@ -288,22 +286,23 @@ function ContactCard({ accountId, summary, onCompose, onEdit, onDeleted, onToast
   accountId: number;
   summary: ContactSummary;
   onCompose: (to: string) => void;
-  onEdit: (id: string, f: ContactFields) => void;
+  onEdit: (id: string, f: ContactFields, version: string | null) => void;
   onDeleted: () => void;
   onToast: (text: string, kind?: "info" | "error") => void;
 }) {
   const [d, setD] = useState<ContactDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const editable = summary.source === "mailbox" && !summary.isGroup && summary.id !== "";
+  const loadable = summary.source === "mailbox" && summary.id !== "";
 
   useEffect(() => {
-    if (!editable) return;
+    if (!loadable) return;
     let alive = true;
     api.getContact(accountId, summary.id)
       .then((x) => alive && setD(x))
       .catch((e) => alive && setError(errorMessage(e)));
     return () => { alive = false; };
-  }, [accountId, summary.id, editable]);
+  }, [accountId, summary.id, loadable]);
+  const editable = d?.editable === true;
 
   const f: ContactFields = d ?? {
     ...EMPTY,
@@ -352,14 +351,14 @@ function ContactCard({ accountId, summary, onCompose, onEdit, onDeleted, onToast
           <button className="primary-btn" onClick={() => onCompose(f.email1)}><Mail size={15} /> E-Mail schreiben</button>
         )}
         {editable && (
-          <button className="ghost-btn" onClick={() => onEdit(summary.id, f)} disabled={!d}><Pencil size={15} /> Bearbeiten</button>
+          <button className="ghost-btn" onClick={() => onEdit(summary.id, f, d?.version ?? null)} disabled={!d}><Pencil size={15} /> Bearbeiten</button>
         )}
         {editable && (
           <button className="ghost-btn danger" onClick={remove}><Trash2 size={15} /> Löschen</button>
         )}
       </div>
       {error && <div className="inline-error" role="alert">{error}</div>}
-      {editable && !d && !error && <LoaderCircle className="spin muted" />}
+      {loadable && !d && !error && <LoaderCircle className="spin muted" />}
       <dl className="contact-fields">
         {emails.map((e, i) => (
           <div key={e + i}>
@@ -387,9 +386,10 @@ const FIELD_GROUPS: { title: string; fields: [keyof ContactFields, string][] }[]
   { title: "Adresse (geschäftlich)", fields: [["street", "Straße"], ["postalCode", "PLZ"], ["city", "Ort"], ["country", "Land"]] },
 ];
 
-function ContactEditor({ accountId, contactId, initial, onClose, onSaved }: {
+function ContactEditor({ accountId, contactId, initial, version, onClose, onSaved }: {
   accountId: number;
   contactId: string | null;
+  version: string | null;
   initial: ContactFields;
   onClose: () => void;
   onSaved: (id: string, f: ContactFields) => void;
@@ -406,7 +406,7 @@ function ContactEditor({ accountId, contactId, initial, onClose, onSaved }: {
     setBusy(true);
     try {
       const trimmed = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, k === "notes" ? v : String(v).trim()])) as unknown as ContactFields;
-      onSaved(await api.saveContact(accountId, contactId, trimmed), trimmed);
+      onSaved(await api.saveContact(accountId, contactId, trimmed, version), trimmed);
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);

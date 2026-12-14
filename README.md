@@ -76,6 +76,7 @@ npm run build                                       # TypeScript-Prüfung + Vite
 cd src-tauri
 cargo test                                          # Rust-Unit-Tests
 cargo test -- --ignored                             # Live-Tests: TLS/STARTTLS + Anmeldeablehnung bei Gmail, GMX, iCloud (Netzwerk nötig)
+                                                    # sowie CalDAV/CardDAV gegen einen eigenen Server (GLASMAIL_DAV_URL, _USER, _PASSWORD, _CA; siehe src/dav/live_test.rs)
 cargo clippy --all-targets -- -D warnings           # Lints
 ```
 
@@ -105,9 +106,10 @@ cargo clippy --all-targets -- -D warnings           # Lints
 | HTML-Editor beim Verfassen | nicht implementiert, es werden Nur-Text-Mails gesendet |
 | IMAP IDLE (Push) | nicht implementiert; Abgleich alle 5 Minuten sowie mit F5/F9 |
 | Exchange lokal (2013/2016/2019/SE) über EWS: E-Mail, Kalender, Kontakte | implementiert, **nicht gegen einen echten Exchange-Server getestet** (siehe „Exchange (lokaler Server)“) |
-| Kalender (Tag/Arbeitswoche/Woche/Monat, Termine anlegen/ändern/löschen, Besprechungen zu-/absagen) | implementiert **nur für Exchange-Konten**; Daten werden live geladen, kein Offline-Speicher |
-| Kontakte (eigene Kontakte bearbeiten, Firmenadressbuch durchsuchen) | implementiert **nur für Exchange-Konten**; live, kein Offline-Speicher |
-| Kalender/Kontakte per CalDAV/CardDAV (iCloud, GMX, Google) | **Demnächst** – in der Oberfläche als solches gekennzeichnet, nicht implementiert |
+| Kalender (Tag/Arbeitswoche/Woche/Monat, Termine anlegen/ändern/löschen, Besprechungen zu-/absagen) | implementiert für Exchange-Konten und IMAP-Konten mit CalDAV; Daten werden live geladen, kein Offline-Speicher |
+| Kontakte (eigene Kontakte bearbeiten, Firmenadressbuch durchsuchen) | implementiert für Exchange-Konten und IMAP-Konten mit CardDAV (Firmenadressbuch nur Exchange); live, kein Offline-Speicher |
+| Kalender/Kontakte per CalDAV/CardDAV für IMAP-Konten (iCloud, GMX, andere Server) | implementiert; **gegen einen lokalen Radicale-Server getestet, noch nicht gegen iCloud oder GMX** (siehe „Kalender und Kontakte per CalDAV/CardDAV“) |
+| Kalender/Kontakte für Gmail-Konten | **Demnächst** – in der Oberfläche als solches gekennzeichnet, nicht implementiert |
 | Microsoft 365 / Outlook.com (Microsoft Graph, OAuth) | **Demnächst** – im Assistenten sichtbar, aber nicht auswählbar |
 | Mehrfachauswahl in der Liste, Regeln, Signaturen | nicht implementiert |
 | Code-Signatur der Installer | nicht eingerichtet (SmartScreen warnt beim ersten Start) |
@@ -124,6 +126,28 @@ Die Servereinstellungen stehen ausschließlich in `src-tauri/src/providers.rs`, 
 | iCloud Mail | imap.mail.me.com:993 SSL/TLS | smtp.mail.me.com:587 STARTTLS | app-spezifisches Passwort; IMAP-Benutzername erst ohne, dann mit Domain |
 | Andere | manuell | manuell | Passwort (PLAIN/LOGIN), nur über SSL/TLS oder STARTTLS |
 | Exchange (lokal) | – | – | EWS über HTTPS; NTLMv2 (auch per „Negotiate“) oder Basic |
+
+### Kalender und Kontakte per CalDAV/CardDAV
+
+IMAP-Konten mit Passwort lassen sich in der Kalender- bzw. Kontaktansicht mit „Verbinden“ um CalDAV und CardDAV ergänzen. Es gelten dieselben Zugangsdaten wie für E-Mail (Benutzername: die E-Mail-Adresse).
+
+| Anbieter | CalDAV | CardDAV | Hinweis |
+|---|---|---|---|
+| iCloud | https://caldav.icloud.com/ | https://contacts.icloud.com/ | app-spezifisches Passwort |
+| GMX (.de/.net/.at/.ch) | https://caldav.gmx.net/ | https://carddav.gmx.net/ | |
+| GMX (.com) | https://caldav.gmx.com/ | https://carddav.gmx.com/ | |
+| Andere | `https://<Domain der Adresse>/` mit `/.well-known/caldav` bzw. `/.well-known/carddav` | ebenso | oder Adressen von Hand angeben |
+| Gmail | – | – | **Demnächst**: Google erlaubt CalDAV/CardDAV nur mit zusätzlichen OAuth-Berechtigungen |
+
+- **Ermittlung:** nach RFC 6764 über `current-user-principal` und `calendar-home-set` bzw. `addressbook-home-set`. Angezeigt werden alle Kalender (mit Terminen) und alle Adressbücher.
+- **Anmeldung:** nur HTTP Basic über HTTPS. Weiterleitungen werden höchstens sechsmal und nur innerhalb derselben Domain verfolgt, damit Zugangsdaten nie an fremde Server gehen.
+- **Kalender:**
+  - Serien (RRULE, Ausnahmen, geänderte Vorkommen) werden angezeigt.
+  - Bearbeiten lassen sich nur Einzeltermine ohne Teilnehmer. Löschen eines Serientermins löscht die ganze Serie; die Oberfläche weist darauf hin.
+  - Einladungen verschicken und beantworten ist per CalDAV nicht möglich.
+- **Kontakte:** Beim Bearbeiten bleiben unbekannte Felder (Fotos, Geburtstag, Fax, eigene Beschriftungen) erhalten. Kontaktgruppen sind nur lesbar.
+- **Gleichzeitige Änderungen:** Gespeichert wird nur, wenn sich der Eintrag auf dem Server seit dem Öffnen nicht geändert hat (ETag); sonst kommt die Bitte, neu zu laden.
+- **Getestet:** gegen Radicale 3.9 (lokal, TLS). Noch nicht gegen iCloud, GMX oder andere Server.
 
 ### Exchange (lokaler Server)
 
@@ -159,6 +183,8 @@ src/                     React-Oberfläche (keinerlei Netzwerkzugriff, keine Zug
 src-tauri/src/
   commands.rs            validierte Tauri-Kommandos (einzige Schnittstelle zur UI)
   providers.rs           Anbieter-Presets, Erkennung, Host-/Port-Validierung
+  dav/                   CalDAV/CardDAV: Ermittlung, iCalendar (inkl. Serien), vCard
+  ews/                   Exchange-Webdienste (EWS, NTLMv2, Autodiscover)
   imap.rs                anbieterunabhängiger IMAP-Client, Verbindungspool (eine Sitzung pro Konto)
   smtp.rs                SMTP-Submission und Aufbau der MIME-Nachricht
   oauth.rs               Google OAuth 2.0 (PKCE, Loopback), Token-Erneuerung
@@ -184,6 +210,7 @@ Netzwerkzugriffe laufen asynchron auf der tokio-Laufzeit von Tauri. SQLite-Zugri
 | OAuth | `oauth2` 5 | Standard-Crate für OAuth 2.0 inkl. PKCE |
 | SQLite | `rusqlite` 0.32 (bundled) | synchron, ausgereift; gebündeltes SQLite vermeidet System-DLLs |
 | Geheimnisse | `keyring` 3 (windows-native) | Windows-Anmeldeinformationsverwaltung (Credential Manager) |
+| Serientermine | `rrule` 0.14, `chrono-tz` 0.10 | RFC-5545-Wiederholungsregeln mit Zeitzonen (inkl. Sommerzeitwechsel) |
 
 ## Sicherheit und Datenschutz
 
