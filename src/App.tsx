@@ -5,6 +5,8 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   Archive,
   ArrowLeft,
+  BookUser,
+  CalendarDays,
   FolderInput,
   Forward,
   LayoutPanelLeft,
@@ -39,6 +41,8 @@ import { Selection, Sidebar, ThemePref, folderLabel, sortFolders } from "./compo
 import { Popover } from "./components/Popover";
 import { TitleBar } from "./components/TitleBar";
 import { ViewPanel } from "./components/ViewPanel";
+import { CalendarView } from "./components/CalendarView";
+import { ContactsView } from "./components/ContactsView";
 import {
   DEFAULT_FOLDER_VIEW,
   DEFAULT_LAYOUT,
@@ -54,6 +58,8 @@ import {
 } from "./view";
 
 const PAGE = 500;
+
+type Module = "mail" | "calendar" | "contacts";
 
 interface Toast {
   id: number;
@@ -94,7 +100,12 @@ export default function App() {
   const [theme, setTheme] = useState<ThemePref>(() => (localStorage.getItem("theme") as ThemePref) || "system");
   const [moveOpen, setMoveOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(() => window.innerWidth < 980);
+  const [module, setModule] = useState<Module>(() => {
+    const m = localStorage.getItem("view.module");
+    return m === "calendar" || m === "contacts" ? m : "mail";
+  });
   const [layout, setLayout] = useState<LayoutSettings>(loadLayout);
+  useEffect(() => localStorage.setItem("view.module", module), [module]);
   const [defaultView, setDefaultView] = useState<FolderView>(loadDefaultFolderView);
   const [folderViews, setFolderViews] = useState<Record<string, FolderView>>(loadFolderViews);
   const [viewOpen, setViewOpen] = useState(false);
@@ -530,6 +541,13 @@ export default function App() {
     if (composer || wizardOpen) return;
     const ctrl = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
+    // Strg+1/2/3 wechselt zwischen E-Mail, Kalender und Kontakte (wie in Outlook)
+    if (ctrl && !e.shiftKey && !e.altKey && (key === "1" || key === "2" || key === "3")) {
+      e.preventDefault();
+      setModule(key === "1" ? "mail" : key === "2" ? "calendar" : "contacts");
+      return;
+    }
+    if (module !== "mail") return;
     if (ctrl && key === "e") {
       e.preventDefault();
       searchRef.current?.focus();
@@ -678,7 +696,7 @@ export default function App() {
       style={{ ["--sidebar-w" as string]: `${layout.sidebarWidth}px`, ["--preview-lines" as string]: layout.previewLines }}
     >
       <TitleBar customControls={info.platform === "windows"}>
-        <button className="tb-btn" onClick={() => setSidebarHidden((h) => !h)} title="Seitenleiste ein-/ausblenden">
+        <button className="tb-btn" onClick={() => setSidebarHidden((h) => !h)} title="Seitenleiste ein-/ausblenden" disabled={module !== "mail"}>
           <PanelLeft size={16} />
         </button>
         <div className="tb-brand" data-tauri-drag-region>
@@ -688,6 +706,7 @@ export default function App() {
           <span data-tauri-drag-region>Glasmail</span>
         </div>
         <div className="tb-center" data-tauri-drag-region>
+          {module === "mail" && (
           <div className="search-field">
             <Search size={14} className="muted" />
             <input
@@ -706,6 +725,7 @@ export default function App() {
               </button>
             )}
           </div>
+          )}
         </div>
         <button className="tb-btn" onClick={syncAll} title="Senden/Empfangen (F9)" disabled={!accounts.length}>
           <RefreshCw size={15} className={anySyncing ? "spin" : ""} />
@@ -713,7 +733,42 @@ export default function App() {
       </TitleBar>
 
       <div className="body">
-      {!sidebarHidden && (
+      <nav className="module-rail" aria-label="Bereiche">
+        {(
+          [
+            ["mail", Mail, "E-Mail (Strg+1)"],
+            ["calendar", CalendarDays, "Kalender (Strg+2)"],
+            ["contacts", BookUser, "Kontakte (Strg+3)"],
+          ] as const
+        ).map(([m, Icon, label]) => (
+          <button
+            key={m}
+            className={`rail-btn ${module === m ? "active" : ""}`}
+            onClick={() => setModule(m)}
+            title={label}
+            aria-label={label}
+            aria-current={module === m ? "page" : undefined}
+          >
+            <Icon size={19} />
+          </button>
+        ))}
+      </nav>
+      {module === "calendar" && (
+        <main className="main">
+          <CalendarView accounts={accounts} onToast={toast} onAddAccount={() => setWizardOpen(true)} />
+        </main>
+      )}
+      {module === "contacts" && (
+        <main className="main">
+          <ContactsView
+            accounts={accounts}
+            onToast={toast}
+            onAddAccount={() => setWizardOpen(true)}
+            onCompose={(accountId, to) => openComposer(emptyDraft(accountId, to))}
+          />
+        </main>
+      )}
+      {module === "mail" && !sidebarHidden && (
         <Sidebar
           accounts={accounts}
           folders={folders}
@@ -733,10 +788,11 @@ export default function App() {
           onTheme={setTheme}
         />
       )}
-      {!sidebarHidden && (
+      {module === "mail" && !sidebarHidden && (
         <div className="splitter sidebar-splitter" onPointerDown={startSidebarDrag} role="separator" aria-orientation="vertical" />
       )}
 
+      {module === "mail" && (
       <main className="main">
         <header className="commandbar">
           <button className="cmd-new" onClick={() => newMessage()} title="Neue E-Mail (Strg+N)">
@@ -931,6 +987,7 @@ export default function App() {
         </footer>
         )}
       </main>
+      )}
       </div>
 
       {composer && accounts.length > 0 && (

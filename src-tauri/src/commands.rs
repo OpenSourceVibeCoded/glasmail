@@ -13,6 +13,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::db::{self, AccountInfo, Draft, EmailAddr, FolderInfo, MessageSummary, NewAccount};
 use crate::error::{AppError, AppResult};
+use crate::ews;
 use crate::imap::{self, ImapAuth};
 use crate::mime::{self, AttachmentInfo};
 use crate::oauth::GoogleOAuthStatus;
@@ -300,6 +301,8 @@ pub async fn add_account(app: AppHandle, state: State<'_, AppState>, input: Acco
     // 5. Speichern: Konto in SQLite, Geheimnis im Credential Manager
     progress(&app, "save", "running");
     let new = NewAccount {
+        kind: db::AccountKind::Imap,
+        ews_url: None,
         email: email.clone(),
         display_name,
         provider: provider_id,
@@ -343,6 +346,7 @@ pub async fn list_accounts(state: State<'_, AppState>) -> AppResult<Vec<AccountI
 pub async fn remove_account(state: State<'_, AppState>, account_id: i64) -> AppResult<()> {
     sync::account(&state, account_id).await?;
     state.pool.remove(account_id).await;
+    state.ews.remove(account_id).await;
     state.oauth.forget(account_id).await;
     secrets::delete_account_secrets(account_id);
     state.db.call(move |c| db::delete_account(c, account_id)).await?;
@@ -510,15 +514,20 @@ pub async fn set_seen(app: AppHandle, state: State<'_, AppState>, message_ids: V
         }
         let uids: Vec<u32> = changed.iter().map(|m| m.uid).collect();
         let ids: Vec<i64> = changed.iter().map(|m| m.id).collect();
-        let mut guard = sync::checkout(&state, &account).await?;
-        let res = async {
-            let c = sync::conn(&mut guard)?;
-            c.ensure_selected(&folder.name).await?;
-            c.store_flag(&uids, seen, "\\Seen").await
+        if account.kind == db::AccountKind::Ews {
+            let remote: Vec<String> = changed.iter().filter_map(|m| m.remote_id.clone()).collect();
+            let c = state.ews.client(&account).await?;
+            ews::mail::set_read(&c, &remote, seen).await?;
+        } else {
+            let mut guard = sync::checkout(&state, &account).await?;
+            let res = async {
+                let c = sync::conn(&mut guard)?;
+                c.ensure_selected(&folder.name).await?;
+                c.store_flag(&uids, seen, "\\Seen").await
+            }
+            .await;
+            sync::drop_on_err(&mut guard, res)?;
         }
-        .await;
-        sync::drop_on_err(&mut guard, res)?;
-        drop(guard);
         let delta = if seen { -(ids.len() as i64) } else { ids.len() as i64 };
         state
             .db
@@ -584,18 +593,32 @@ async fn move_or_delete(
     let uids: Vec<u32> = msgs.iter().map(|m| m.uid).collect();
     let ids: Vec<i64> = msgs.iter().map(|m| m.id).collect();
     let unread = msgs.iter().filter(|m| !m.seen).count() as i64;
-    let mut guard = sync::checkout(state, &account).await?;
-    let res = async {
-        let c = sync::conn(&mut guard)?;
-        c.ensure_selected(&folder.name).await?;
+    if account.kind == db::AccountKind::Ews {
+        let remote: Vec<String> = msgs.iter().filter_map(|m| m.remote_id.clone()).collect();
+        let c = state.ews.client(&account).await?;
         match target {
-            Some(t) => c.move_uids(&uids, &t.name).await,
-            None => c.delete_permanently(&uids).await,
+            Some(t) => {
+                let tid = t
+                    .remote_id
+                    .as_deref()
+                    .ok_or_else(|| AppError::Validation("Der Zielordner ist auf dem Server nicht bekannt.".into()))?;
+                ews::mail::move_items(&c, &remote, tid).await?
+            }
+            None => ews::mail::delete_items(&c, &remote).await?,
         }
+    } else {
+        let mut guard = sync::checkout(state, &account).await?;
+        let res = async {
+            let c = sync::conn(&mut guard)?;
+            c.ensure_selected(&folder.name).await?;
+            match target {
+                Some(t) => c.move_uids(&uids, &t.name).await,
+                None => c.delete_permanently(&uids).await,
+            }
+        }
+        .await;
+        sync::drop_on_err(&mut guard, res)?;
     }
-    .await;
-    sync::drop_on_err(&mut guard, res)?;
-    drop(guard);
     let fid = folder.id;
     let target_id = target.map(|t| t.id);
     let moved = ids.len() as i64;
@@ -917,6 +940,28 @@ pub async fn send_message(app: AppHandle, state: State<'_, AppState>, draft: Dra
     })?;
     let raw = msg.formatted();
 
+    if account.kind == db::AccountKind::Ews {
+        let bcc_addrs: Vec<String> = parse_mailboxes(&draft.bcc, "Bcc")?.into_iter().map(|m| m.email.to_string()).collect();
+        let c = state.ews.client(&account).await?;
+        ews::mail::send_mime(&c, &raw, &bcc_addrs)
+            .await
+            .map_err(|e| sync::with_provider_hint(e, &account.provider, account.auth_kind))?;
+        log::info!("Nachricht von Konto {} über Exchange gesendet", account.id);
+        if let Some(id) = draft.id {
+            let _ = state.db.call(move |c| db::delete_draft(c, id)).await;
+        }
+        if let Some(mid) = draft.reply_to_message_id {
+            if let Ok(orig) = state.db.call(move |c| db::get_message(c, mid)).await {
+                if let Some(rid) = &orig.remote_id {
+                    let _ = ews::mail::mark_answered(&c, rid).await;
+                }
+                let _ = state.db.call(move |c| db::set_answered_local(c, mid)).await;
+            }
+        }
+        emit_changed(&app, account.id, None);
+        return Ok(SendResult { warning: None });
+    }
+
     let auth = sync::smtp_auth(&state, &account).await?;
     let transport = smtp::transport(&account.smtp, auth)?;
     smtp::send(&transport, msg)
@@ -974,6 +1019,258 @@ pub async fn send_message(app: AppHandle, state: State<'_, AppState>, draft: Dra
     }
     emit_changed(&app, account.id, None);
     Ok(SendResult { warning })
+}
+
+// ---------------------------------------------------------------------------
+// Exchange (lokaler Server, EWS)
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExchangeInput {
+    email: String,
+    display_name: String,
+    /// DOMÄNE\Benutzer oder benutzer@firma.de; leer = E-Mail-Adresse
+    username: String,
+    password: String,
+    /// Hostname oder EWS-Adresse; leer = Autodiscover
+    server: Option<String>,
+}
+
+#[tauri::command]
+pub async fn add_exchange_account(app: AppHandle, state: State<'_, AppState>, input: ExchangeInput) -> AppResult<AccountInfo> {
+    let email = validate_email(&input.email)?.to_string();
+    let display_name = {
+        let d = input.display_name.trim();
+        ensure_len(d, 120, "Der Anzeigename")?;
+        if d.is_empty() { providers::local_part(&email).to_string() } else { d.to_string() }
+    };
+    let login = {
+        let u = input.username.trim();
+        if u.is_empty() { email.clone() } else { u.to_string() }
+    };
+    ensure_len(&login, 254, "Der Benutzername")?;
+    if login.chars().any(|c| c.is_control()) {
+        return Err(AppError::Validation("Der Benutzername enthält ungültige Zeichen.".into()));
+    }
+    let password = input.password.clone();
+    if password.is_empty() {
+        return Err(AppError::Validation("Bitte geben Sie das Passwort ein.".into()));
+    }
+    ensure_len(&password, 1024, "Das Passwort")?;
+    let hint = |e: AppError| sync::with_provider_hint(e, "exchange", AuthKind::Password);
+
+    // 1. Server bestimmen
+    progress(&app, "discover", "running");
+    let server = input.server.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    let url = match server {
+        Some(s) => ews::normalize_ews_url(s),
+        None => ews::autodiscover::discover(&email, &login, &password).await,
+    };
+    let url = match url {
+        Ok(u) => u,
+        Err(e) => {
+            progress(&app, "discover", "error");
+            return Err(hint(e));
+        }
+    };
+    progress(&app, "discover", "ok");
+
+    // 2. Anmeldung und Postfachzugriff prüfen
+    progress(&app, "ews", "running");
+    let client = ews::EwsClient::new(&url, &login, &password)?;
+    match ews::mail::distinguished(&client, &["inbox"]).await {
+        Ok(ids) if ids.first().is_some_and(|i| i.is_some()) => {}
+        Ok(_) => {
+            progress(&app, "ews", "error");
+            return Err(AppError::Protocol("Der Posteingang wurde auf dem Exchange-Server nicht gefunden.".into()));
+        }
+        Err(e) => {
+            progress(&app, "ews", "error");
+            return Err(hint(e));
+        }
+    }
+    progress(&app, "ews", "ok");
+
+    // 3. Speichern
+    progress(&app, "save", "running");
+    let host = client.host().to_string();
+    let srv = ServerConfig { host, port: 443, security: Security::Tls };
+    let new = NewAccount {
+        kind: db::AccountKind::Ews,
+        ews_url: Some(url),
+        email: email.clone(),
+        display_name,
+        provider: "exchange".into(),
+        imap: srv.clone(),
+        smtp: srv,
+        auth_kind: AuthKind::Password,
+        imap_username: login.clone(),
+        smtp_username: login,
+        save_sent: false,
+    };
+    let id = state.db.call(move |c| db::insert_account(c, &new)).await?;
+    if let Err(e) = secrets::store_password(id, &password) {
+        let _ = state.db.call(move |c| db::delete_account(c, id)).await;
+        secrets::delete_account_secrets(id);
+        progress(&app, "save", "error");
+        return Err(e);
+    }
+    progress(&app, "save", "ok");
+    log::info!("Exchange-Konto {id} eingerichtet");
+
+    let account = sync::account(&state, id).await?;
+    let app2 = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let _ = sync::sync_account(&app2, id).await;
+    });
+    Ok(account.info())
+}
+
+/// Liefert den Client eines Exchange-Kontos; andere Konten haben (noch) keinen Kalender/Kontakte.
+async fn ews_client(state: &AppState, account_id: i64) -> AppResult<std::sync::Arc<ews::EwsClient>> {
+    let account = sync::account(state, account_id).await?;
+    if account.kind != db::AccountKind::Ews {
+        return Err(AppError::Validation(
+            "Kalender und Kontakte sind derzeit nur für Exchange-Konten verfügbar.".into(),
+        ));
+    }
+    state
+        .ews
+        .client(&account)
+        .await
+        .map_err(|e| sync::with_provider_hint(e, &account.provider, account.auth_kind))
+}
+
+#[tauri::command]
+pub async fn list_calendar_events(
+    state: State<'_, AppState>,
+    account_id: i64,
+    start: i64,
+    end: i64,
+) -> AppResult<Vec<ews::calendar::CalendarEvent>> {
+    let c = ews_client(&state, account_id).await?;
+    ews::calendar::list(&c, start, end).await
+}
+
+#[tauri::command]
+pub async fn get_calendar_event(
+    state: State<'_, AppState>,
+    account_id: i64,
+    event_id: String,
+) -> AppResult<ews::calendar::CalendarEventDetail> {
+    ews::check_id(&event_id)?;
+    let c = ews_client(&state, account_id).await?;
+    ews::calendar::get(&c, &event_id).await
+}
+
+/// Legt einen Termin an (ohne `event_id`) oder ändert ihn; liefert die Termin-ID.
+#[tauri::command]
+pub async fn save_calendar_event(
+    state: State<'_, AppState>,
+    account_id: i64,
+    event_id: Option<String>,
+    input: ews::calendar::EventInput,
+) -> AppResult<String> {
+    let c = ews_client(&state, account_id).await?;
+    match event_id {
+        Some(id) => {
+            ews::check_id(&id)?;
+            let existing = ews::calendar::get(&c, &id).await?;
+            if existing.event.is_meeting && !existing.event.is_organizer {
+                return Err(AppError::Validation(
+                    "Diesen Termin hat jemand anderes organisiert – er kann hier nur zugesagt oder abgesagt werden.".into(),
+                ));
+            }
+            ews::calendar::update(&c, &id, &input, existing.event.is_meeting).await?;
+            Ok(id)
+        }
+        None => ews::calendar::create(&c, &input).await,
+    }
+}
+
+#[tauri::command]
+pub async fn delete_calendar_event(
+    state: State<'_, AppState>,
+    account_id: i64,
+    event_id: String,
+    send_cancellations: bool,
+) -> AppResult<()> {
+    ews::check_id(&event_id)?;
+    let c = ews_client(&state, account_id).await?;
+    ews::calendar::delete(&c, &event_id, send_cancellations).await
+}
+
+#[tauri::command]
+pub async fn respond_calendar_event(
+    state: State<'_, AppState>,
+    account_id: i64,
+    event_id: String,
+    response: String,
+) -> AppResult<()> {
+    ews::check_id(&event_id)?;
+    if !matches!(response.as_str(), "accept" | "tentative" | "decline") {
+        return Err(AppError::Validation("Unbekannte Antwort.".into()));
+    }
+    let c = ews_client(&state, account_id).await?;
+    ews::calendar::respond(&c, &event_id, &response).await
+}
+
+#[tauri::command]
+pub async fn list_contacts(state: State<'_, AppState>, account_id: i64) -> AppResult<Vec<ews::contacts::ContactSummary>> {
+    let c = ews_client(&state, account_id).await?;
+    ews::contacts::list(&c).await
+}
+
+#[tauri::command]
+pub async fn get_contact(
+    state: State<'_, AppState>,
+    account_id: i64,
+    contact_id: String,
+) -> AppResult<ews::contacts::ContactDetail> {
+    ews::check_id(&contact_id)?;
+    let c = ews_client(&state, account_id).await?;
+    ews::contacts::get(&c, &contact_id).await
+}
+
+#[tauri::command]
+pub async fn save_contact(
+    state: State<'_, AppState>,
+    account_id: i64,
+    contact_id: Option<String>,
+    fields: ews::contacts::ContactFields,
+) -> AppResult<String> {
+    let c = ews_client(&state, account_id).await?;
+    match contact_id {
+        Some(id) => {
+            ews::check_id(&id)?;
+            ews::contacts::update(&c, &id, &fields).await?;
+            Ok(id)
+        }
+        None => ews::contacts::create(&c, &fields).await,
+    }
+}
+
+#[tauri::command]
+pub async fn delete_contact(state: State<'_, AppState>, account_id: i64, contact_id: String) -> AppResult<()> {
+    ews::check_id(&contact_id)?;
+    let c = ews_client(&state, account_id).await?;
+    ews::contacts::delete(&c, &contact_id).await
+}
+
+#[tauri::command]
+pub async fn search_directory(
+    state: State<'_, AppState>,
+    account_id: i64,
+    query: String,
+) -> AppResult<Vec<ews::contacts::ContactSummary>> {
+    let q = query.trim();
+    if q.chars().count() < 2 {
+        return Ok(vec![]);
+    }
+    ensure_len(q, 200, "Der Suchbegriff")?;
+    let c = ews_client(&state, account_id).await?;
+    ews::contacts::resolve(&c, q).await
 }
 
 #[cfg(test)]

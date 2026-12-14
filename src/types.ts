@@ -44,6 +44,8 @@ export interface Account {
   displayName: string;
   provider: string;
   authKind: AuthKind;
+  /** "imap" (IMAP/SMTP) oder "ews" (Exchange lokal) */
+  kind: "imap" | "ews";
 }
 
 export type FolderRole = "inbox" | "sent" | "drafts" | "trash" | "junk" | "archive" | "all" | "flagged";
@@ -162,7 +164,7 @@ export interface MailChangedEvent {
 }
 
 export interface SetupProgressEvent {
-  step: "imap" | "smtp" | "save";
+  step: "imap" | "smtp" | "save" | "discover" | "ews";
   state: "running" | "ok" | "error";
 }
 
@@ -184,4 +186,91 @@ export interface AccountInput {
   password: string | null;
   oauthPendingId: string | null;
   manual: ManualConfig | null;
+}
+
+export interface ExchangeInput {
+  email: string;
+  displayName: string;
+  username: string;
+  password: string;
+  server: string | null;
+}
+
+export type ResponseType = "Organizer" | "Accept" | "Tentative" | "Decline" | "NoResponseReceived" | "Unknown" | string;
+export type FreeBusy = "Free" | "Tentative" | "Busy" | "OOF" | "WorkingElsewhere" | "NoData" | string;
+
+export interface CalendarEvent {
+  id: string;
+  subject: string;
+  /** Unix-Sekunden */
+  start: number;
+  end: number;
+  allDay: boolean;
+  location: string;
+  organizer: string;
+  isMeeting: boolean;
+  isRecurring: boolean;
+  isCancelled: boolean;
+  myResponse: ResponseType;
+  freeBusy: FreeBusy;
+  isOrganizer: boolean;
+}
+
+export interface CalendarEventDetail extends CalendarEvent {
+  body: string;
+  required: EmailAddr[];
+  optional: EmailAddr[];
+  reminderSet: boolean;
+  reminderMinutes: number;
+}
+
+export interface EventInput {
+  subject: string;
+  location: string;
+  start: number;
+  end: number;
+  allDay: boolean;
+  body: string | null;
+  attendees: string[];
+  reminderMinutes: number | null;
+  freeBusy: FreeBusy;
+}
+
+export interface ContactSummary {
+  id: string;
+  displayName: string;
+  givenName: string;
+  surname: string;
+  company: string;
+  jobTitle: string;
+  email: string;
+  phone: string;
+  isGroup: boolean;
+  source: "mailbox" | "directory";
+}
+
+export interface ContactFields {
+  givenName: string;
+  surname: string;
+  displayName: string;
+  company: string;
+  department: string;
+  jobTitle: string;
+  email1: string;
+  email2: string;
+  email3: string;
+  businessPhone: string;
+  mobilePhone: string;
+  homePhone: string;
+  street: string;
+  postalCode: string;
+  city: string;
+  country: string;
+  notes: string;
+}
+
+export interface ContactDetail extends ContactFields {
+  id: string;
+  isGroup: boolean;
+  source: "mailbox" | "directory";
 }

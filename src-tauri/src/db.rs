@@ -150,10 +150,23 @@ fn register_functions(conn: &Connection) -> AppResult<()> {
     Ok(())
 }
 
+/// Version 2: Exchange-Konten (EWS). Ordner und Nachrichten erhalten die Server-ID,
+/// weil EWS keine IMAP-UIDs kennt; `uid` wird für EWS lokal fortlaufend vergeben.
+const SCHEMA_V2: &str = r#"
+ALTER TABLE accounts ADD COLUMN kind TEXT NOT NULL DEFAULT 'imap';
+ALTER TABLE accounts ADD COLUMN ews_url TEXT;
+ALTER TABLE folders ADD COLUMN remote_id TEXT;
+ALTER TABLE messages ADD COLUMN remote_id TEXT;
+CREATE INDEX idx_messages_remote ON messages(folder_id, remote_id);
+"#;
+
 fn migrate(conn: &Connection) -> AppResult<()> {
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if version < 1 {
         conn.execute_batch(&format!("BEGIN; {SCHEMA_V1} PRAGMA user_version = 1; COMMIT;"))?;
+    }
+    if version < 2 {
+        conn.execute_batch(&format!("BEGIN; {SCHEMA_V2} PRAGMA user_version = 2; COMMIT;"))?;
     }
     Ok(())
 }
@@ -166,9 +179,36 @@ pub fn now() -> i64 {
 // Konten
 // ---------------------------------------------------------------------------
 
+/// Art des Kontos: IMAP/SMTP oder Exchange Web Services.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum AccountKind {
+    Imap,
+    Ews,
+}
+
+impl AccountKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            AccountKind::Imap => "imap",
+            AccountKind::Ews => "ews",
+        }
+    }
+    fn parse(s: &str) -> Self {
+        if s == "ews" {
+            AccountKind::Ews
+        } else {
+            AccountKind::Imap
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct AccountRow {
     pub id: i64,
+    pub kind: AccountKind,
+    /// Nur Exchange: EWS-Adresse (https://…/EWS/Exchange.asmx)
+    pub ews_url: Option<String>,
     pub email: String,
     pub display_name: String,
     pub provider: String,
@@ -189,12 +229,14 @@ pub struct AccountInfo {
     pub display_name: String,
     pub provider: String,
     pub auth_kind: AuthKind,
+    pub kind: AccountKind,
 }
 
 impl AccountRow {
     pub fn info(&self) -> AccountInfo {
         AccountInfo {
             id: self.id,
+            kind: self.kind,
             email: self.email.clone(),
             display_name: self.display_name.clone(),
             provider: self.provider.clone(),
@@ -207,6 +249,8 @@ fn account_from_row(r: &Row) -> rusqlite::Result<(AccountRow, String, String, St
     Ok((
         AccountRow {
             id: r.get("id")?,
+            kind: AccountKind::parse(&r.get::<_, String>("kind")?),
+            ews_url: r.get("ews_url")?,
             email: r.get("email")?,
             display_name: r.get("display_name")?,
             provider: r.get("provider")?,
@@ -240,6 +284,8 @@ fn finish_account(t: (AccountRow, String, String, String)) -> AppResult<AccountR
 }
 
 pub struct NewAccount {
+    pub kind: AccountKind,
+    pub ews_url: Option<String>,
     pub email: String,
     pub display_name: String,
     pub provider: String,
@@ -264,8 +310,9 @@ pub fn insert_account(c: &Connection, a: &NewAccount) -> AppResult<i64> {
     }
     c.execute(
         "INSERT INTO accounts (email, display_name, provider, imap_host, imap_port, imap_security,
-            smtp_host, smtp_port, smtp_security, auth_kind, imap_username, smtp_username, save_sent, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+            smtp_host, smtp_port, smtp_security, auth_kind, imap_username, smtp_username, save_sent, created_at,
+            kind, ews_url)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
         params![
             a.email,
             a.display_name,
@@ -280,7 +327,9 @@ pub fn insert_account(c: &Connection, a: &NewAccount) -> AppResult<i64> {
             a.imap_username,
             a.smtp_username,
             a.save_sent as i64,
-            now()
+            now(),
+            a.kind.as_str(),
+            a.ews_url
         ],
     )?;
     Ok(c.last_insert_rowid())
@@ -329,6 +378,9 @@ pub struct FolderInfo {
     pub unread: i64,
     pub total: i64,
     pub last_sync: Option<i64>,
+    /// Nur Exchange: FolderId auf dem Server
+    #[serde(skip)]
+    pub remote_id: Option<String>,
 }
 
 fn folder_from_row(r: &Row) -> rusqlite::Result<FolderInfo> {
@@ -344,6 +396,7 @@ fn folder_from_row(r: &Row) -> rusqlite::Result<FolderInfo> {
         unread: r.get("unread_count")?,
         total: r.get("total_count")?,
         last_sync: r.get("last_sync")?,
+        remote_id: r.get("remote_id")?,
     })
 }
 
@@ -353,6 +406,8 @@ pub struct RemoteFolder {
     pub delimiter: Option<String>,
     pub role: Option<String>,
     pub selectable: bool,
+    /// Nur Exchange: FolderId
+    pub remote_id: Option<String>,
 }
 
 /// Gleicht die Ordnerliste mit dem Server ab; lokal entfernte Ordner verlieren ihre Nachrichten.
@@ -360,11 +415,11 @@ pub fn replace_folders(c: &mut Connection, account_id: i64, remote: &[RemoteFold
     let tx = c.transaction()?;
     {
         let mut upsert = tx.prepare(
-            "INSERT INTO folders (account_id, name, display_name, delimiter, role, selectable)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+            "INSERT INTO folders (account_id, name, display_name, delimiter, role, selectable, remote_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
              ON CONFLICT(account_id, name) DO UPDATE SET
                display_name = excluded.display_name, delimiter = excluded.delimiter,
-               role = excluded.role, selectable = excluded.selectable",
+               role = excluded.role, selectable = excluded.selectable, remote_id = excluded.remote_id",
         )?;
         for f in remote {
             upsert.execute(params![
@@ -373,7 +428,8 @@ pub fn replace_folders(c: &mut Connection, account_id: i64, remote: &[RemoteFold
                 f.display_name,
                 f.delimiter,
                 f.role,
-                f.selectable as i64
+                f.selectable as i64,
+                f.remote_id
             ])?;
         }
         let names: HashSet<&str> = remote.iter().map(|f| f.name.as_str()).collect();
@@ -573,6 +629,8 @@ pub struct Flags {
 
 pub struct NewMessage {
     pub uid: u32,
+    /// Nur Exchange: ItemId
+    pub remote_id: Option<String>,
     pub message_id: Option<String>,
     pub in_reply_to: Option<String>,
     pub references: Option<String>,
@@ -591,8 +649,9 @@ pub fn insert_messages(c: &mut Connection, account_id: i64, folder_id: i64, msgs
     {
         let mut stmt = tx.prepare(
             "INSERT OR IGNORE INTO messages (account_id, folder_id, uid, message_id_hdr, in_reply_to, references_hdr,
-                from_name, from_addr, to_json, cc_json, subject, date, size, seen, flagged, answered, has_attachments)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+                from_name, from_addr, to_json, cc_json, subject, date, size, seen, flagged, answered, has_attachments,
+                remote_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
         )?;
         for m in msgs {
             stmt.execute(params![
@@ -613,6 +672,7 @@ pub fn insert_messages(c: &mut Connection, account_id: i64, folder_id: i64, msgs
                 m.flags.flagged as i64,
                 m.flags.answered as i64,
                 m.has_attachments as i64,
+                m.remote_id,
             ])?;
         }
     }
@@ -624,6 +684,40 @@ pub fn folder_uids(c: &Connection, folder_id: i64) -> AppResult<Vec<u32>> {
     let mut stmt = c.prepare("SELECT uid FROM messages WHERE folder_id = ?1")?;
     let rows = stmt.query_map([folder_id], |r| r.get::<_, i64>(0))?;
     Ok(rows.map(|r| r.map(|v| v as u32)).collect::<Result<_, _>>()?)
+}
+
+/// Lokaler Stand eines Exchange-Ordners: ItemId → (uid, Datum, Markierungen).
+pub struct LocalRemote {
+    pub uid: u32,
+    pub date: i64,
+    pub flags: Flags,
+}
+
+pub fn folder_remote_state(c: &Connection, folder_id: i64) -> AppResult<std::collections::HashMap<String, LocalRemote>> {
+    let mut stmt = c.prepare(
+        "SELECT remote_id, uid, date, seen, flagged, answered FROM messages WHERE folder_id = ?1 AND remote_id IS NOT NULL",
+    )?;
+    let rows = stmt.query_map([folder_id], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            LocalRemote {
+                uid: r.get::<_, i64>(1)? as u32,
+                date: r.get(2)?,
+                flags: Flags {
+                    seen: r.get::<_, i64>(3)? != 0,
+                    flagged: r.get::<_, i64>(4)? != 0,
+                    answered: r.get::<_, i64>(5)? != 0,
+                    deleted: false,
+                },
+            },
+        ))
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn max_uid(c: &Connection, folder_id: i64) -> AppResult<u32> {
+    let v: Option<i64> = c.query_row("SELECT MAX(uid) FROM messages WHERE folder_id = ?1", [folder_id], |r| r.get(0))?;
+    Ok(v.unwrap_or(0) as u32)
 }
 
 pub fn uids_without_body(c: &Connection, folder_id: i64, max_size: u32, limit: u32) -> AppResult<Vec<u32>> {
@@ -764,12 +858,14 @@ pub struct MessageRow {
     pub seen: bool,
     pub flagged: bool,
     pub raw: Option<Vec<u8>>,
+    /// Nur Exchange: ItemId
+    pub remote_id: Option<String>,
 }
 
 pub fn get_message(c: &Connection, id: i64) -> AppResult<MessageRow> {
     c.query_row(
         "SELECT id, account_id, folder_id, uid, message_id_hdr, references_hdr, from_name, from_addr,
-                to_json, cc_json, subject, date, seen, flagged, raw
+                to_json, cc_json, subject, date, seen, flagged, raw, remote_id
          FROM messages WHERE id = ?1",
         [id],
         |r| {
@@ -790,6 +886,7 @@ pub fn get_message(c: &Connection, id: i64) -> AppResult<MessageRow> {
                 seen: r.get::<_, i64>(12)? != 0,
                 flagged: r.get::<_, i64>(13)? != 0,
                 raw: r.get(14)?,
+                remote_id: r.get(15)?,
             })
         },
     )
@@ -927,6 +1024,8 @@ mod tests {
 
     fn sample_account() -> NewAccount {
         NewAccount {
+            kind: AccountKind::Imap,
+            ews_url: None,
             email: "a@example.org".into(),
             display_name: "A".into(),
             provider: "manual".into(),
@@ -955,6 +1054,7 @@ mod tests {
                 delimiter: Some("/".into()),
                 role: None,
                 selectable: true,
+                remote_id: None,
             };
             replace_folders(c, a1, &[folder("INBOX")])?;
             replace_folders(c, a2, &[folder("INBOX")])?;
@@ -964,6 +1064,7 @@ mod tests {
 
             let msg = |uid| NewMessage {
                 uid,
+                remote_id: None,
                 message_id: None,
                 in_reply_to: None,
                 references: None,
@@ -1004,11 +1105,13 @@ mod tests {
                 delimiter: Some("/".into()),
                 role: None,
                 selectable: true,
+                remote_id: None,
             };
             replace_folders(c, a, &[inbox])?;
             let f = list_folders(c, a)?[0].id;
             let msg = |uid: u32, from: &str, subject: &str, size: u32, seen: bool, flagged: bool| NewMessage {
                 uid,
+                remote_id: None,
                 message_id: None,
                 in_reply_to: None,
                 references: None,

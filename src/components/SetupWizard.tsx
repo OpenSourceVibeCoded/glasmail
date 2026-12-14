@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { ArrowLeft, CircleCheck, CircleX, KeyRound, LoaderCircle, Mail, Server, X } from "lucide-react";
+import { ArrowLeft, Building2, CircleCheck, CircleX, Cloud, KeyRound, LoaderCircle, Mail, Server, X } from "lucide-react";
 import { api, errorMessage } from "../api";
 import type { Account, GoogleOAuthStatus, ManualConfig, ProviderPreset, Security, SetupProgressEvent } from "../types";
 
@@ -17,8 +17,24 @@ const TILES = [
   { id: "gmail", name: "Gmail", hint: "OAuth 2.0 oder App-Passwort", color: "#ea4335" },
   { id: "gmx", name: "GMX", hint: "IMAP/SMTP mit TLS", color: "#1c449b" },
   { id: "icloud", name: "iCloud Mail", hint: "App-spezifisches Passwort", color: "#3693f3" },
+  { id: "exchange", name: "Exchange (lokaler Server)", hint: "Exchange 2013 bis SE · NTLM/Basic", color: "#0f6cbd" },
   { id: "manual", name: "Anderer Anbieter", hint: "IMAP/SMTP manuell", color: "#6b7280" },
 ];
+
+/** Noch nicht umgesetzt – nur als Hinweis sichtbar, nicht auswählbar. */
+const SOON = [{ id: "m365", name: "Microsoft 365 / Outlook.com", hint: "Microsoft Graph – Demnächst", color: "#6b7280" }];
+
+const VERIFY_IMAP = [
+  ["imap", "Posteingangsserver (IMAP): Verbindung, TLS und Anmeldung"],
+  ["smtp", "Postausgangsserver (SMTP): Verbindung, TLS und Anmeldung"],
+  ["save", "Konto speichern (Zugangsdaten in der Windows-Anmeldeinformationsverwaltung)"],
+] as const;
+
+const VERIFY_EWS = [
+  ["discover", "Exchange-Server ermitteln (Autodiscover oder angegebene Adresse)"],
+  ["ews", "Exchange-Webdienste (EWS): Verbindung, TLS-Zertifikat und Anmeldung"],
+  ["save", "Konto speichern (Zugangsdaten in der Windows-Anmeldeinformationsverwaltung)"],
+] as const;
 
 const DEFAULT_MANUAL: ManualConfig = {
   imapHost: "",
@@ -46,7 +62,9 @@ export function SetupWizard({ canClose, onClose, onDone }: Props) {
   const [oauthBusy, setOauthBusy] = useState(false);
   const [manual, setManual] = useState<ManualConfig>(DEFAULT_MANUAL);
   const [error, setError] = useState<string | null>(null);
-  const [progress, setProgress] = useState<Record<string, StepState>>({ imap: "idle", smtp: "idle", save: "idle" });
+  const [progress, setProgress] = useState<Record<string, StepState>>({});
+  const [exUser, setExUser] = useState("");
+  const [exServer, setExServer] = useState("");
   const [busy, setBusy] = useState(false);
   const [detected, setDetected] = useState<string | null>(null);
 
@@ -78,6 +96,7 @@ export function SetupWizard({ canClose, onClose, onDone }: Props) {
 
   const preset = useMemo(() => providers.find((p) => p.id === provider), [providers, provider]);
   const useOAuth = provider === "gmail" && gmailMode === "oauth";
+  const isExchange = provider === "exchange";
 
   const choose = (id: string) => {
     setProvider(id);
@@ -119,9 +138,17 @@ export function SetupWizard({ canClose, onClose, onDone }: Props) {
 
     setStep("verify");
     setBusy(true);
-    setProgress({ imap: "idle", smtp: "idle", save: "idle" });
+    setProgress({});
     try {
-      const account = await api.addAccount({
+      const account = isExchange
+        ? await api.addExchangeAccount({
+            email: email.trim(),
+            displayName: displayName.trim(),
+            username: exUser.trim(),
+            password,
+            server: exServer.trim() || null,
+          })
+        : await api.addAccount({
         provider,
         email: email.trim(),
         displayName: displayName.trim(),
@@ -164,11 +191,21 @@ export function SetupWizard({ canClose, onClose, onDone }: Props) {
               {TILES.map((t) => (
                 <button key={t.id} className="provider-tile" onClick={() => choose(t.id)}>
                   <span className="provider-mark" style={{ background: t.color }}>
-                    {t.id === "manual" ? <Server size={20} /> : <Mail size={20} />}
+                    {t.id === "manual" ? <Server size={20} /> : t.id === "exchange" ? <Building2 size={20} /> : <Mail size={20} />}
                   </span>
                   <span className="provider-name">{t.name}</span>
                   <span className="provider-hint">{t.hint}</span>
                 </button>
+              ))}
+              {SOON.map((t) => (
+                <div key={t.id} className="provider-tile soon" aria-disabled title="Noch nicht verfügbar">
+                  <span className="provider-mark" style={{ background: t.color }}>
+                    <Cloud size={20} />
+                  </span>
+                  <span className="provider-name">{t.name}</span>
+                  <span className="provider-hint">{t.hint}</span>
+                  <span className="soon-badge">Demnächst</span>
+                </div>
               ))}
             </div>
             <p className="fineprint">
@@ -196,7 +233,7 @@ export function SetupWizard({ canClose, onClose, onDone }: Props) {
                 <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Ihr Name (für Empfänger sichtbar)" />
               </label>
             </div>
-            {detected && detected !== provider && provider !== "manual" && (
+            {detected && detected !== provider && provider !== "manual" && !isExchange && (
               <div className="hint-box">
                 Diese Adresse gehört offenbar zu {TILES.find((t) => t.id === detected)?.name}.{" "}
                 <button type="button" className="link-btn" onClick={() => setProvider(detected)}>
@@ -269,6 +306,24 @@ export function SetupWizard({ canClose, onClose, onDone }: Props) {
 
             {preset && <p className="fineprint">{preset.help}</p>}
 
+            {isExchange && (
+              <div className="manual-grid">
+                <label className="block-label">
+                  <span>Benutzername (DOMÄNE\Benutzer oder benutzer@firma.de; leer = E-Mail-Adresse)</span>
+                  <input value={exUser} onChange={(e) => setExUser(e.target.value)} spellCheck={false} autoComplete="off" />
+                </label>
+                <label className="block-label">
+                  <span>Server (leer = automatisch per Autodiscover ermitteln)</span>
+                  <input value={exServer} onChange={(e) => setExServer(e.target.value)} placeholder="mail.firma.de oder https://mail.firma.de/EWS/Exchange.asmx" spellCheck={false} />
+                </label>
+                <p className="fineprint">
+                  Glasmail verbindet sich über die Exchange-Webdienste (EWS) per HTTPS mit regulärer Zertifikatsprüfung.
+                  Anmeldung per NTLMv2 (auch mit Extended Protection) oder Basic. Reine Kerberos-Anmeldung wird noch nicht
+                  unterstützt. Das Passwort wird in der Windows-Anmeldeinformationsverwaltung gespeichert.
+                </p>
+              </div>
+            )}
+
             {provider === "manual" && (
               <div className="manual-grid">
                 <fieldset>
@@ -335,18 +390,12 @@ export function SetupWizard({ canClose, onClose, onDone }: Props) {
           <div className="wizard-body">
             <p className="lead">Die Verbindung zu {email} wird geprüft.</p>
             <ul className="verify-list">
-              {(
-                [
-                  ["imap", "Posteingangsserver (IMAP): Verbindung, TLS und Anmeldung"],
-                  ["smtp", "Postausgangsserver (SMTP): Verbindung, TLS und Anmeldung"],
-                  ["save", "Konto speichern (Zugangsdaten in der Windows-Anmeldeinformationsverwaltung)"],
-                ] as const
-              ).map(([key, label]) => (
-                <li key={key} className={`verify-${progress[key]}`}>
+              {(isExchange ? VERIFY_EWS : VERIFY_IMAP).map(([key, label]) => (
+                <li key={key} className={`verify-${progress[key] ?? "idle"}`}>
                   {progress[key] === "running" && <LoaderCircle size={18} className="spin" />}
                   {progress[key] === "ok" && <CircleCheck size={18} />}
                   {progress[key] === "error" && <CircleX size={18} />}
-                  {progress[key] === "idle" && <span className="dot-idle" />}
+                  {(progress[key] ?? "idle") === "idle" && <span className="dot-idle" />}
                   <span>{label}</span>
                 </li>
               ))}

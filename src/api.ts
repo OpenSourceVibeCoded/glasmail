@@ -7,7 +7,14 @@ import type {
   AppErrorPayload,
   AppInfo,
   AttachmentRef,
+  CalendarEvent,
+  CalendarEventDetail,
+  ContactDetail,
+  ContactFields,
+  ContactSummary,
   Draft,
+  EventInput,
+  ExchangeInput,
   Folder,
   GoogleOAuthStatus,
   MessageDetail,
@@ -83,4 +90,24 @@ export const api = {
   getDraft: (draftId: number) => invoke<Draft>("get_draft", { draftId }),
   deleteDraft: (draftId: number) => invoke<void>("delete_draft", { draftId }),
   sendMessage: (draft: Draft) => invoke<SendResult>("send_message", { draft }),
+
+  // Exchange (lokaler Server)
+  addExchangeAccount: (input: ExchangeInput) => invoke<Account>("add_exchange_account", { input }),
+  listCalendarEvents: (accountId: number, start: number, end: number) =>
+    invoke<CalendarEvent[]>("list_calendar_events", { accountId, start, end }),
+  getCalendarEvent: (accountId: number, eventId: string) =>
+    invoke<CalendarEventDetail>("get_calendar_event", { accountId, eventId }),
+  saveCalendarEvent: (accountId: number, eventId: string | null, input: EventInput) =>
+    invoke<string>("save_calendar_event", { accountId, eventId, input }),
+  deleteCalendarEvent: (accountId: number, eventId: string, sendCancellations: boolean) =>
+    invoke<void>("delete_calendar_event", { accountId, eventId, sendCancellations }),
+  respondCalendarEvent: (accountId: number, eventId: string, response: "accept" | "tentative" | "decline") =>
+    invoke<void>("respond_calendar_event", { accountId, eventId, response }),
+  listContacts: (accountId: number) => invoke<ContactSummary[]>("list_contacts", { accountId }),
+  getContact: (accountId: number, contactId: string) => invoke<ContactDetail>("get_contact", { accountId, contactId }),
+  saveContact: (accountId: number, contactId: string | null, fields: ContactFields) =>
+    invoke<string>("save_contact", { accountId, contactId, fields }),
+  deleteContact: (accountId: number, contactId: string) => invoke<void>("delete_contact", { accountId, contactId }),
+  searchDirectory: (accountId: number, query: string) =>
+    invoke<ContactSummary[]>("search_directory", { accountId, query }),
 };
