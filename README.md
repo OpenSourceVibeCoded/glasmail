@@ -1,6 +1,6 @@
 # Glasmail
 
-This Project is in an Alpha State and will be completlty rewritten when V1.0 releases
+This Project is in an Alpha State and will be completlty rewritten when V1.0 releases. Currently the Code is VibeCoded with Time the Code will be changed to Human written Code but this will take Time.
 
 E-Mail-Client für Windows 10 und 11, macOS und Linux. Der Mail-, Konten- und Speicherkern ist in Rust geschrieben, die Desktop-Shell ist Tauri 2 und die Oberfläche React + TypeScript. Bedienung und Anordnung orientieren sich an einem modernen Desktop-Mailprogramm: Konten- und Ordnerleiste, Nachrichtenliste und Lesebereich. Die Optik folgt einem zurückhaltenden „Liquid Glass“-Stil.
 
