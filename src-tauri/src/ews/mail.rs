@@ -94,6 +94,24 @@ pub fn is_mail_folder(class: &str) -> bool {
     class.is_empty() || class == "IPF.Note" || class.starts_with("IPF.Note.")
 }
 
+/// Legt einen Mail-Ordner an; ohne `parent_id` direkt unter dem Nachrichtenstamm.
+pub async fn create_folder(c: &EwsClient, parent_id: Option<&str>, name: &str) -> AppResult<String> {
+    let parent = match parent_id {
+        Some(id) => format!(r#"<t:FolderId Id="{}"/>"#, xml::esc(id)),
+        None => r#"<t:DistinguishedFolderId Id="msgfolderroot"/>"#.to_string(),
+    };
+    let body = format!(
+        r#"<m:CreateFolder><m:ParentFolderId>{parent}</m:ParentFolderId><m:Folders><t:Folder><t:FolderClass>IPF.Note</t:FolderClass><t:DisplayName>{}</t:DisplayName></t:Folder></m:Folders></m:CreateFolder>"#,
+        xml::esc(name)
+    );
+    let root = c.call(&body).await?;
+    let msg = first_ok(&root)?;
+    msg.find("FolderId")
+        .and_then(|f| f.attr("Id"))
+        .map(str::to_string)
+        .ok_or_else(|| AppError::Protocol("Unerwartete Antwort des Exchange-Servers.".into()))
+}
+
 /// Gesamt- und Ungelesen-Zahl einzelner Ordner.
 pub async fn folder_counts(c: &EwsClient, id: &str) -> AppResult<(u32, u32)> {
     let body = format!(

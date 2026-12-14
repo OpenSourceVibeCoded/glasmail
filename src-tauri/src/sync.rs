@@ -189,16 +189,7 @@ async fn sync_account_inner(app: &AppHandle, state: &AppState, account_id: i64) 
     let mut new_in_inbox = Vec::new();
     let res = async {
         let c = conn(&mut guard)?;
-        let remote = c.list_folders().await?;
-        state.db.call(move |db| db::replace_folders(db, account_id, &remote)).await?;
-        let folders = state.db.call(move |db| db::list_folders(db, account_id)).await?;
-        for f in folders.iter().filter(|f| f.selectable) {
-            if let Ok((total, unseen)) = c.status(&f.name).await {
-                let fid = f.id;
-                state.db.call(move |db| db::set_folder_counts(db, fid, total, unseen)).await?;
-            }
-        }
-        emit_changed(app, account_id, None);
+        let folders = refresh_imap_folders(app, state, c, account_id).await?;
         if let Some(inbox) = folders.iter().find(|f| f.role.as_deref() == Some("inbox")) {
             new_in_inbox = sync_messages(app, state, c, account_id, inbox, false).await?;
         }
@@ -209,6 +200,21 @@ async fn sync_account_inner(app: &AppHandle, state: &AppState, account_id: i64) 
     drop(guard); // Regeln brauchen die Verbindung selbst
     crate::rules::apply_to_new(app, account_id, new_in_inbox).await;
     Ok(())
+}
+
+/// Ordnerliste und Zähler eines IMAP-Kontos abgleichen (ohne Nachrichten).
+pub async fn refresh_imap_folders(app: &AppHandle, state: &AppState, c: &mut Conn, account_id: i64) -> AppResult<Vec<FolderInfo>> {
+    let remote = c.list_folders().await?;
+    state.db.call(move |db| db::replace_folders(db, account_id, &remote)).await?;
+    let folders = state.db.call(move |db| db::list_folders(db, account_id)).await?;
+    for f in folders.iter().filter(|f| f.selectable) {
+        if let Ok((total, unseen)) = c.status(&f.name).await {
+            let fid = f.id;
+            state.db.call(move |db| db::set_folder_counts(db, fid, total, unseen)).await?;
+        }
+    }
+    emit_changed(app, account_id, None);
+    Ok(folders)
 }
 
 /// Einen Ordner abgleichen; mit `older = true` werden ältere Nachrichten nachgeladen.

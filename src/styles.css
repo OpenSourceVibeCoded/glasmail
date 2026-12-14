@@ -3584,3 +3584,34 @@ body.dragging * {
   font-size: 14px;
   font-weight: 600;
 }
+
+/* Rechtsklickmenü */
+.popover.context-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 200;
+  min-width: 230px;
+  /* deckend: der Glas-Effekt allein lässt Text dahinter durchscheinen */
+  background: linear-gradient(var(--float), var(--float)), var(--bg-window);
+}
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--hairline);
+}
+.menu-key {
+  margin-left: auto;
+  padding: 0 5px;
+  font: 11px var(--font-mono, ui-monospace, monospace);
+  color: var(--text-3);
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+}
+.menu-item:focus-visible {
+  outline: none;
+  background: var(--selected);
+}
+.dialog.new-folder {
+  width: min(460px, 100%);
+}

@@ -129,6 +129,7 @@ pub fn run() {
             commands::set_seen,
             commands::set_flagged,
             commands::move_messages,
+            commands::create_folder,
             commands::delete_messages,
             commands::save_attachment,
             commands::pick_attachments,

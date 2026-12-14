@@ -79,6 +79,9 @@ export const api = {
   listFolders: (accountId: number) => invoke<Folder[]>("list_folders", { accountId }),
   syncAccount: (accountId: number) => invoke<void>("sync_account", { accountId }),
   syncFolder: (folderId: number, older = false) => invoke<void>("sync_folder", { folderId, older }),
+  /** Legt einen Ordner auf dem Server an; liefert die lokale ID des neuen Ordners. */
+  createFolder: (accountId: number, parentFolderId: number | null, name: string) =>
+    invoke<number | null>("create_folder", { accountId, parentFolderId, name }),
 
   listMessages: (folderId: number, offset: number, limit: number, view: ListQuery) =>
     invoke<MessagePage>("list_messages", { folderId, offset, limit, view }),

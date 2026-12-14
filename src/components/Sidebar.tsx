@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   Archive,
   ChevronDown,
@@ -6,6 +6,7 @@ import {
   Clock,
   FileText,
   Folder as FolderIcon,
+  FolderPlus,
   HardDrive,
   Inbox,
   Layers,
@@ -29,6 +30,7 @@ import {
 import type { Account, Favorite, Folder, FolderRole } from "../types";
 import { PROVIDER_LABELS, ROLE_LABELS, ROLE_ORDER } from "../format";
 import { Popover } from "./Popover";
+import { ContextMenu } from "./ContextMenu";
 
 export type Selection =
   | { kind: "folder"; folderId: number; accountId: number }
@@ -70,6 +72,8 @@ interface Props {
   undoDelay: number;
   onUndoDelay: (s: number) => void;
   onIdentities: (a: Account) => void;
+  /** Dialog „Neuer Ordner“ öffnen (parentId null = oberste Ebene) */
+  onNewFolder: (a: Account, parentId: number | null) => void;
   onFavoriteAttachments: (f: Favorite) => void;
   onRemoveFavorite: (f: Favorite) => void;
 }
@@ -103,6 +107,8 @@ export function Sidebar(p: Props) {
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
   const [menuFor, setMenuFor] = useState<number | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [ctx, setCtx] = useState<{ x: number; y: number; account: Account; folder: Folder } | null>(null);
+  const closeCtx = useCallback(() => setCtx(null), []);
 
   return (
     <aside className="sidebar glass">
@@ -139,6 +145,15 @@ export function Sidebar(p: Props) {
                       className="menu-item"
                       onClick={() => {
                         setMenuFor(null);
+                        p.onNewFolder(a, null);
+                      }}
+                    >
+                      <FolderPlus size={15} /> Neuer Ordner…
+                    </button>
+                    <button
+                      className="menu-item"
+                      onClick={() => {
+                        setMenuFor(null);
                         p.onIdentities(a);
                       }}
                     >
@@ -171,6 +186,10 @@ export function Sidebar(p: Props) {
                           className={`folder ${active ? "active" : ""}`}
                           style={{ paddingLeft: 14 + depth(f) * 14 }}
                           onClick={() => p.onSelect({ kind: "folder", folderId: f.id, accountId: a.id })}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            setCtx({ x: e.clientX, y: e.clientY, account: a, folder: f });
+                          }}
                           title={f.displayName}
                         >
                           <Icon size={16} className="folder-icon" />
@@ -262,6 +281,32 @@ export function Sidebar(p: Props) {
           </ul>
         </section>
       </div>
+
+      {ctx && (
+        <ContextMenu x={ctx.x} y={ctx.y} onClose={closeCtx} label={`Ordner ${folderLabel(ctx.folder)}`}>
+          <div className="menu-caption">{folderLabel(ctx.folder)}</div>
+          {!ctx.folder.role && (
+            <button
+              className="menu-item"
+              onClick={() => {
+                setCtx(null);
+                p.onNewFolder(ctx.account, ctx.folder.id);
+              }}
+            >
+              <FolderPlus size={15} /> Neuer Unterordner…
+            </button>
+          )}
+          <button
+            className="menu-item"
+            onClick={() => {
+              setCtx(null);
+              p.onNewFolder(ctx.account, null);
+            }}
+          >
+            <FolderPlus size={15} /> Neuer Ordner…
+          </button>
+        </ContextMenu>
+      )}
 
       <div className="sidebar-footer">
         <button className="ghost-btn" onClick={p.onAddAccount}>

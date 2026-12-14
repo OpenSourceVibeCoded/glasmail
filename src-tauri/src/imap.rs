@@ -466,6 +466,23 @@ impl Conn {
         .await
     }
 
+    /// Legt einen Ordner an (Name bereits in modified UTF-7) und abonniert ihn, damit er
+    /// auch in anderen Programmen erscheint. Ein fehlgeschlagenes Abonnieren ist kein Fehler.
+    pub async fn create_folder(&mut self, name: &str) -> AppResult<()> {
+        with_timeout(COMMAND_TIMEOUT, "Das Anlegen des Ordners", async {
+            self.session.create(name).await.map_err(map_imap_err)
+        })
+        .await?;
+        if let Err(e) = with_timeout(COMMAND_TIMEOUT, "Das Abonnieren des Ordners", async {
+            self.session.subscribe(name).await.map_err(map_imap_err)
+        })
+        .await
+        {
+            log::warn!("Neuer Ordner konnte nicht abonniert werden: {}", e.kind());
+        }
+        Ok(())
+    }
+
     pub async fn logout(mut self) {
         let _ = timeout(Duration::from_secs(5), self.session.logout()).await;
     }
