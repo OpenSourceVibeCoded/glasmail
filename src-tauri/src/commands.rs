@@ -375,6 +375,90 @@ pub async fn sync_folder(app: AppHandle, folder_id: i64, older: Option<bool>) ->
     sync::sync_folder(&app, folder_id, older.unwrap_or(false)).await
 }
 
+/// Legt auf dem Server einen neuen Mail-Ordner an, wahlweise als Unterordner, und gleicht
+/// danach die Ordnerliste ab. Gibt die lokale ID des neuen Ordners zurück, sofern er in der
+/// abgeglichenen Liste erscheint.
+#[tauri::command]
+pub async fn create_folder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    account_id: i64,
+    parent_folder_id: Option<i64>,
+    name: String,
+) -> AppResult<Option<i64>> {
+    let account = sync::account(&state, account_id).await?;
+    let folders = state.db.call(move |c| db::list_folders(c, account_id)).await?;
+    let parent = match parent_folder_id {
+        Some(pid) => Some(
+            folders
+                .iter()
+                .find(|f| f.id == pid)
+                .cloned()
+                .ok_or_else(|| AppError::Validation("Der übergeordnete Ordner gehört nicht zu diesem Konto.".into()))?,
+        ),
+        None => None,
+    };
+
+    if account.kind == db::AccountKind::Ews {
+        let name = crate::util::validate_folder_name(&name, Some("/")).map_err(AppError::Validation)?;
+        let path = match &parent {
+            Some(p) => format!("{}/{}", p.display_name, name),
+            None => name.clone(),
+        };
+        if folders.iter().any(|f| f.display_name.eq_ignore_ascii_case(&path)) {
+            return Err(AppError::Validation("Ein Ordner mit diesem Namen existiert dort bereits.".into()));
+        }
+        let parent_remote = match &parent {
+            Some(p) => Some(
+                p.remote_id
+                    .clone()
+                    .ok_or_else(|| AppError::Validation("Der übergeordnete Ordner ist auf dem Server nicht bekannt.".into()))?,
+            ),
+            None => None,
+        };
+        let c = state.ews.client(&account).await?;
+        let new_id = ews::mail::create_folder(&c, parent_remote.as_deref(), &name).await?;
+        log::info!("Ordner in Konto {account_id} angelegt");
+        let (_, list) = ews::sync::refresh_folders(&app, &state, &account).await?;
+        return Ok(list.iter().find(|f| f.remote_id.as_deref() == Some(new_id.as_str())).map(|f| f.id));
+    }
+
+    let delimiter = parent
+        .as_ref()
+        .and_then(|p| p.delimiter.clone())
+        .or_else(|| folders.iter().find_map(|f| f.delimiter.clone()))
+        .unwrap_or_else(|| "/".to_string());
+    let name = crate::util::validate_folder_name(&name, Some(&delimiter)).map_err(AppError::Validation)?;
+    let encoded = crate::util::encode_imap_utf7(&name);
+    let full = match &parent {
+        Some(p) => format!("{}{}{}", p.name, delimiter, encoded),
+        None => {
+            // Manche Server (z. B. mit Namensraum „INBOX.“) erlauben Ordner nur unterhalb
+            // des Posteingangs. Liegen alle vorhandenen Ordner dort, gilt das auch für neue.
+            let prefix = format!("INBOX{delimiter}");
+            let others: Vec<&FolderInfo> = folders.iter().filter(|f| !f.name.eq_ignore_ascii_case("INBOX")).collect();
+            if !others.is_empty() && others.iter().all(|f| f.name.to_ascii_uppercase().starts_with(&prefix.to_ascii_uppercase())) {
+                format!("INBOX{delimiter}{encoded}")
+            } else {
+                encoded
+            }
+        }
+    };
+    if folders.iter().any(|f| f.name.eq_ignore_ascii_case(&full)) {
+        return Err(AppError::Validation("Ein Ordner mit diesem Namen existiert dort bereits.".into()));
+    }
+    let mut guard = sync::checkout(&state, &account).await?;
+    let res = async {
+        let c = sync::conn(&mut guard)?;
+        c.create_folder(&full).await?;
+        sync::refresh_imap_folders(&app, &state, c, account_id).await
+    }
+    .await;
+    let list = sync::drop_on_err(&mut guard, res)?;
+    log::info!("Ordner in Konto {account_id} angelegt");
+    Ok(list.iter().find(|f| f.name == full).map(|f| f.id))
+}
+
 // ---------------------------------------------------------------------------
 // Nachrichten
 // ---------------------------------------------------------------------------

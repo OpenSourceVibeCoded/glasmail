@@ -48,6 +48,66 @@ fn decode_utf7_segment(segment: &str) -> Option<String> {
     String::from_utf16(&units).ok()
 }
 
+/// Kodiert einen Ordnernamen als IMAP-„modified UTF-7“ (RFC 3501, Abschnitt 5.1.3),
+/// z. B. für CREATE. Gegenstück zu [`decode_imap_utf7`].
+pub fn encode_imap_utf7(input: &str) -> String {
+    fn flush(out: &mut String, buf: &mut Vec<u16>) {
+        if buf.is_empty() {
+            return;
+        }
+        let bytes: Vec<u8> = buf.iter().flat_map(|u| u.to_be_bytes()).collect();
+        let b64 = base64::engine::general_purpose::STANDARD_NO_PAD.encode(bytes);
+        out.push('&');
+        out.push_str(&b64.replace('/', ","));
+        out.push('-');
+        buf.clear();
+    }
+    let mut out = String::with_capacity(input.len());
+    let mut buf: Vec<u16> = Vec::new();
+    for ch in input.chars() {
+        if (' '..='~').contains(&ch) {
+            flush(&mut out, &mut buf);
+            if ch == '&' {
+                out.push_str("&-");
+            } else {
+                out.push(ch);
+            }
+        } else {
+            let mut units = [0u16; 2];
+            buf.extend_from_slice(ch.encode_utf16(&mut units));
+        }
+    }
+    flush(&mut out, &mut buf);
+    out
+}
+
+/// Prüft einen neuen Ordnernamen und gibt ihn bereinigt zurück. `delimiter` ist das
+/// Trennzeichen der Ordnerhierarchie, das im Namen nicht vorkommen darf.
+pub fn validate_folder_name(name: &str, delimiter: Option<&str>) -> Result<String, String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Bitte einen Ordnernamen eingeben.".into());
+    }
+    if name.chars().count() > 100 {
+        return Err("Der Ordnername ist zu lang (höchstens 100 Zeichen).".into());
+    }
+    if name.chars().any(|c| c.is_control()) {
+        return Err("Der Ordnername enthält unzulässige Zeichen.".into());
+    }
+    if let Some(d) = delimiter.filter(|d| !d.is_empty()) {
+        if name.contains(d) {
+            return Err(format!("Der Ordnername darf das Zeichen „{d}“ nicht enthalten."));
+        }
+    }
+    if name.contains('*') || name.contains('%') {
+        return Err("Der Ordnername darf die Zeichen „*“ und „%“ nicht enthalten.".into());
+    }
+    if name.eq_ignore_ascii_case("INBOX") {
+        return Err("Dieser Name ist für den Posteingang reserviert.".into());
+    }
+    Ok(name.to_string())
+}
+
 const WINDOWS_RESERVED: &[&str] = &[
     "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
     "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
@@ -254,6 +314,29 @@ mod tests {
         assert_eq!(normalize_subject("Rechnung: März"), "Rechnung: März");
         assert_eq!(normalize_subject("Re"), "Re");
         assert_eq!(normalize_subject("  Wichtig"), "Wichtig");
+    }
+
+    #[test]
+    fn utf7_encoding() {
+        assert_eq!(encode_imap_utf7("Entwürfe"), "Entw&APw-rfe");
+        assert_eq!(encode_imap_utf7("Projekte & Kunden"), "Projekte &- Kunden");
+        assert_eq!(encode_imap_utf7("Plain"), "Plain");
+        for s in ["Gelöscht", "日本語", "Größe 😀 Test", "äöü&ß"] {
+            assert_eq!(decode_imap_utf7(&encode_imap_utf7(s)), s);
+        }
+    }
+
+    #[test]
+    fn folder_names() {
+        assert_eq!(validate_folder_name("  Rechnungen ", Some("/")).unwrap(), "Rechnungen");
+        assert!(validate_folder_name("", Some("/")).is_err());
+        assert!(validate_folder_name("a/b", Some("/")).is_err());
+        assert!(validate_folder_name("a.b", Some(".")).is_err());
+        assert!(validate_folder_name("a.b", Some("/")).is_ok());
+        assert!(validate_folder_name("x\u{7}y", None).is_err());
+        assert!(validate_folder_name("inbox", None).is_err());
+        assert!(validate_folder_name("a*", None).is_err());
+        assert!(validate_folder_name(&"x".repeat(101), None).is_err());
     }
 
     #[test]

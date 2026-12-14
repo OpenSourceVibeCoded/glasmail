@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Archive,
   ArrowDown,
@@ -7,6 +7,8 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  ClockArrowUp,
+  ExternalLink,
   Filter,
   FolderInput,
   Inbox,
@@ -24,6 +26,7 @@ import type { Draft, MessageSummary } from "../types";
 import { formatSize, listDate } from "../format";
 import { Avatar } from "./Avatar";
 import { Popover } from "./Popover";
+import { ContextMenu } from "./ContextMenu";
 import {
   ALL_COLUMNS,
   ColumnId,
@@ -69,6 +72,8 @@ interface Props {
   onRetry: () => void;
   /** Schnellaktion beim Überfahren einer Zeile; fehlt sie, werden keine Aktionen gezeigt. */
   onQuickAction?: (m: MessageSummary, action: QuickAction) => void;
+  /** In „Zurückgestellt“ holt „Später erinnern“ die Nachricht zurück. */
+  snoozeUndoes?: boolean;
   /** Leerer Zustand mit eigenem Text (z. B. für „Zurückgestellt“) */
   emptyText?: string;
   /** Deutung der Suchanfrage durch die lokale, regelbasierte Suche */
@@ -84,23 +89,38 @@ const QA_ICONS: Record<QuickAction, typeof Archive> = {
   snooze: Clock,
 };
 
+/** Symbol und Beschriftung einer Schnellaktion für genau diese Nachricht. */
+function actionInfo(m: MessageSummary, a: QuickAction, snoozeUndoes: boolean): { Icon: typeof Archive; label: string } {
+  if (a === "read") return m.seen ? { Icon: Mail, label: "Als ungelesen markieren" } : { Icon: MailOpen, label: "Als gelesen markieren" };
+  if (a === "flag" && m.flagged) return { Icon: Star, label: "Markierung entfernen" };
+  if (a === "snooze" && snoozeUndoes) return { Icon: ClockArrowUp, label: "Jetzt wieder anzeigen" };
+  if (a === "move") return { Icon: QA_ICONS.move, label: "Verschieben…" };
+  if (a === "snooze") return { Icon: QA_ICONS.snooze, label: "Später erinnern…" };
+  return { Icon: QA_ICONS[a], label: QUICK_ACTIONS.find((x) => x.id === a)?.label ?? a };
+}
+
+/** Reihenfolge im Rechtsklickmenü (alle Schnellaktionen, unabhängig von der Hover-Auswahl). */
+const MENU_ACTIONS: QuickAction[] = ["read", "flag", "snooze", "archive", "move", "delete"];
+
 function QuickActions({
   m,
   actions,
   keys,
   onAction,
+  snoozeUndoes,
 }: {
   m: MessageSummary;
   actions: QuickAction[];
   keys: Partial<Record<QuickAction, string>>;
   onAction: (m: MessageSummary, a: QuickAction) => void;
+  snoozeUndoes: boolean;
 }) {
   if (actions.length === 0) return null;
   return (
     <span className="quick-actions" onDoubleClick={(e) => e.stopPropagation()}>
       {actions.map((a) => {
-        const Icon = a === "read" ? (m.seen ? Mail : MailOpen) : QA_ICONS[a];
-        const base = a === "read" ? (m.seen ? "Als ungelesen markieren" : "Als gelesen markieren") : a === "flag" && m.flagged ? "Markierung entfernen" : QUICK_ACTIONS.find((x) => x.id === a)?.label ?? a;
+        const { Icon, label: full } = actionInfo(m, a, snoozeUndoes);
+        const base = full.replace(/…$/, "");
         const label = keys[a] ? `${base} (${keys[a]!.toUpperCase()})` : base;
         return (
           <span
@@ -130,6 +150,8 @@ export function MessageList(p: Props) {
   const listRef = useRef<HTMLDivElement>(null);
   const [sortOpen, setSortOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [ctx, setCtx] = useState<{ x: number; y: number; m: MessageSummary } | null>(null);
+  const closeCtx = useCallback(() => setCtx(null), []);
 
   useEffect(() => {
     if (p.selectedId == null) return;
@@ -351,10 +373,28 @@ export function MessageList(p: Props) {
             "aria-selected": selected,
             onClick: () => p.onSelect(m),
             onDoubleClick: () => p.onOpen(m),
-          } as const;
+            onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
+              e.preventDefault();
+              p.onSelect(m);
+              // Menütaste/Umschalt+F10 liefern keine Mausposition – dann an der Zeile öffnen
+              let { clientX: x, clientY: y } = e;
+              if (x === 0 && y === 0) {
+                const r = e.currentTarget.getBoundingClientRect();
+                x = r.left + 24;
+                y = r.top + r.height / 2;
+              }
+              setCtx({ x, y, m });
+            },
+          };
           const cls = `message-row ${selected ? "selected" : ""} ${unread ? "unread" : ""} ${r.depth ? "child" : ""}`;
           const qa = p.onQuickAction ? (
-            <QuickActions m={m} actions={p.layout.quickActions} keys={p.layout.actionKeys} onAction={p.onQuickAction} />
+            <QuickActions
+              m={m}
+              actions={p.layout.quickActions}
+              keys={p.layout.actionKeys}
+              onAction={p.onQuickAction}
+              snoozeUndoes={!!p.snoozeUndoes}
+            />
           ) : null;
 
           if (columns) {
@@ -433,6 +473,39 @@ export function MessageList(p: Props) {
           </div>
         )}
       </div>
+      {ctx && (
+        <ContextMenu x={ctx.x} y={ctx.y} onClose={closeCtx} label="Nachrichtenoptionen">
+          <button
+            className="menu-item"
+            onClick={() => {
+              setCtx(null);
+              p.onOpen(ctx.m);
+            }}
+          >
+            <ExternalLink size={15} /> Öffnen
+          </button>
+          {p.onQuickAction && <div className="menu-sep" role="separator" />}
+          {p.onQuickAction &&
+            MENU_ACTIONS.map((a) => {
+              const { Icon, label } = actionInfo(ctx.m, a, !!p.snoozeUndoes);
+              const key = p.layout.actionKeys[a];
+              return (
+                <button
+                  key={a}
+                  className={`menu-item ${a === "delete" ? "danger" : ""}`}
+                  onClick={() => {
+                    const m = ctx.m;
+                    setCtx(null);
+                    p.onQuickAction!(m, a);
+                  }}
+                >
+                  <Icon size={15} /> {label}
+                  {key && <kbd className="menu-key">{key.toUpperCase()}</kbd>}
+                </button>
+              );
+            })}
+        </ContextMenu>
+      )}
     </section>
   );
 }

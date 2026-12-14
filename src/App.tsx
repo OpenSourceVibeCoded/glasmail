@@ -53,6 +53,7 @@ import { ContactsView } from "./components/ContactsView";
 import { AttachmentsView } from "./components/AttachmentsView";
 import { SendersView } from "./components/SendersView";
 import { IdentitiesDialog } from "./components/IdentitiesDialog";
+import { NewFolderDialog } from "./components/NewFolderDialog";
 import { SnoozeMenu, formatWhen } from "./components/SnoozeMenu";
 import {
   DEFAULT_FOLDER_VIEW,
@@ -156,6 +157,7 @@ export default function App() {
   const [counts, setCounts] = useState<LocalCounts>({ snoozed: 0, unindexedAttachments: 0 });
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const [identitiesFor, setIdentitiesFor] = useState<Account | null>(null);
+  const [newFolder, setNewFolder] = useState<{ account: Account; parentId: number | null } | null>(null);
   const [attachmentAddress, setAttachmentAddress] = useState<string | null>(null);
   const [undoDelay, setUndoDelay] = useState(loadUndoDelay);
   const [pending, setPending] = useState<PendingSend[]>([]);
@@ -1116,6 +1118,7 @@ export default function App() {
           undoDelay={undoDelay}
           onUndoDelay={setUndoDelay}
           onIdentities={setIdentitiesFor}
+          onNewFolder={(account, parentId) => setNewFolder({ account, parentId })}
           onFavoriteAttachments={(f) => {
             setAttachmentAddress(f.address);
             setModule("attachments");
@@ -1307,6 +1310,7 @@ export default function App() {
                     onColWidth={(id, w) => updateLayout({ colWidths: { ...layout.colWidths, [id]: w } })}
                     onLoadOlder={loadOlder}
                     onQuickAction={quickAction}
+                    snoozeUndoes={selection?.kind === "snoozed"}
                     searchChips={searchInterp}
                     emptyText={
                       selection?.kind === "snoozed"
@@ -1374,6 +1378,22 @@ export default function App() {
           onDraftsChanged={loadDrafts}
           onQueueSend={queueSend}
           onClose={() => setComposer(null)}
+        />
+      )}
+
+      {newFolder && (
+        <NewFolderDialog
+          account={newFolder.account}
+          folders={folders[newFolder.account.id] ?? []}
+          parentId={newFolder.parentId}
+          onClose={() => setNewFolder(null)}
+          onCreated={async (id, name) => {
+            const accountId = newFolder.account.id;
+            setNewFolder(null);
+            await loadFolders(accountId);
+            toast(`Ordner „${name}“ angelegt.`);
+            if (id != null) setSelection({ kind: "folder", folderId: id, accountId });
+          }}
         />
       )}
 

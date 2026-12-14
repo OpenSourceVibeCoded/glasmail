@@ -95,6 +95,8 @@ cargo clippy --all-targets -- -D warnings           # lints
 | Connection (IMAP + SMTP incl. TLS and sign-in) is checked **before** saving | implemented |
 | Multiple accounts | implemented |
 | Folders (Inbox, Sent, Drafts, Archive, Spam, Trash) via SPECIAL-USE, otherwise via common names | implemented |
+| Creating folders and subfolders on the server (IMAP CREATE, then SUBSCRIBE), from the account menu or by right-clicking a folder | implemented on `main`, so far only tested with sample data, not against real mail servers. Renaming and deleting folders is not implemented. |
+| Right-click menu on messages: open, read/unread, flag, snooze, archive, move, delete (the same actions as the hover buttons) | implemented on `main` |
 | Message list with sender, subject, preview, date, unread, attachment and replied indicators | implemented |
 | Sync: newest 300 messages per folder, loading older ones, flag sync, detection of deleted messages, UIDVALIDITY | implemented |
 | Read/unread, move, archive, delete (to Trash, or permanently after confirmation) | implemented |
@@ -183,7 +185,7 @@ Glasmail talks to on-premises Exchange servers via Exchange Web Services (EWS, `
 - **Server address:** If the field is left empty, it is determined via Autodiscover (POX) at `https://autodiscover.<domain>/autodiscover/autodiscover.xml` and `https://<domain>/autodiscover/autodiscover.xml`. DNS SRV records and the Active Directory lookup (SCP) are not evaluated; in that case enter the server manually.
 - **Sign-in:** NTLMv2 (own implementation following MS-NLMP, incl. channel binding for *Extended Protection*, which is enabled by default from Exchange 2019 CU14) or Basic, depending on what the server offers. User name as `DOMAIN\user` or `user@company.com`. **Kerberos-only servers are not supported**; Glasmail reports this.
 - **TLS:** The server certificate is validated normally against the system's certificate store. Internal certificate authorities must be trusted there.
-- **Mail:** folders, sync (same window principle as for IMAP), read/unread, move, delete, send (the server stores the copy in "Sent Items"). For Exchange accounts, conversations are grouped by subject only.
+- **Mail:** folders (creating new ones via CreateFolder, not yet tested against a real Exchange server), sync (same window principle as for IMAP), read/unread, move, delete, send (the server stores the copy in "Sent Items"). For Exchange accounts, conversations are grouped by subject only.
 - **Calendar:** Recurring events are shown; new events are always single events, and changes to an occurrence of a series affect only that occurrence.
 - **Tested:** successfully on Windows with an on-premises Exchange server. NTLM sign-in is additionally checked against the official test values from the specification (MS-NLMP).
 

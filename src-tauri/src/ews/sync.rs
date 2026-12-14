@@ -38,6 +38,19 @@ fn folder_path(f: &EwsFolder, by_id: &HashMap<&str, &EwsFolder>, root: &str) -> 
 /// Ordnerliste, Zähler und Posteingang abgleichen.
 /// Liefert die IDs neu eingetroffener Posteingangsnachrichten (für lokale Regeln).
 pub async fn sync_account(app: &AppHandle, state: &AppState, account: &AccountRow) -> AppResult<Vec<i64>> {
+    let (c, folders) = refresh_folders(app, state, account).await?;
+    if let Some(inbox) = folders.iter().find(|f| f.role.as_deref() == Some("inbox")) {
+        return sync_folder_messages(app, state, &c, account.id, inbox, false).await;
+    }
+    Ok(vec![])
+}
+
+/// Ordnerliste und Zähler abgleichen (ohne Nachrichten).
+pub async fn refresh_folders(
+    app: &AppHandle,
+    state: &AppState,
+    account: &AccountRow,
+) -> AppResult<(std::sync::Arc<EwsClient>, Vec<FolderInfo>)> {
     let c = state.ews.client(account).await?;
     let names: Vec<&str> = mail::DISTINGUISHED.iter().map(|(n, _)| *n).collect();
     let ids = mail::distinguished(&c, &names).await?;
@@ -78,10 +91,7 @@ pub async fn sync_account(app: &AppHandle, state: &AppState, account: &AccountRo
         }
     }
     emit_changed(app, account_id, None);
-    if let Some(inbox) = folders.iter().find(|f| f.role.as_deref() == Some("inbox")) {
-        return sync_folder_messages(app, state, &c, account_id, inbox, false).await;
-    }
-    Ok(vec![])
+    Ok((c, folders))
 }
 
 pub async fn sync_folder(
