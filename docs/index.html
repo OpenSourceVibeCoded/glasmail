@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Glasmail</title>
-<meta name="claude:search" content="Projektwebseite für Glasmail, einen quelloffenen E-Mail-Client für Windows, macOS und Linux mit Rust-Kern, Tauri-Oberfläche und Glas-Optik. Zeigt die aktuelle Version mit ihren Neuerungen aus den Releases, Funktionen, Anbieter, Sicherheit, Entwicklungsstand, Tastenkürzel, Download und Kontaktadresse. Landingpage, Produktseite.">
+<meta name="claude:search" content="Projektwebseite für Glasmail, einen quelloffenen E-Mail-Client für Windows, macOS und Linux mit Rust-Kern, Tauri-Oberfläche und Glas-Optik. Zeigt Screenshots der App, die aktuelle Version mit ihren Neuerungen aus den Releases, Funktionen, Anbieter, Sicherheit, Entwicklungsstand, Tastenkürzel, Download und Kontaktadresse. Landingpage, Produktseite.">
 <meta name="description" content="Glasmail: quelloffener E-Mail-Client für Windows, macOS und Linux. Rust-Kern, Tauri 2, Glas-Optik.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233f8cff'/%3E%3Cstop offset='1' stop-color='%235b62e6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='url(%23g)'/%3E%3Crect x='14' y='20' width='36' height='24' rx='3' fill='%23f6f8fd'/%3E%3Cpath d='M17 24l15 10 15-10' fill='none' stroke='%23467ae8' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
@@ -45,7 +45,7 @@ nav .in{display:flex;align-items:center;gap:20px;height:60px;padding-inline:max(
 /* Hero */
 .hero{background:var(--night);color:#eef2ff;position:relative;overflow:hidden;padding-block:clamp(64px,9vw,128px)}
 .hero .in{position:relative;z-index:1}
-.wall{position:absolute;inset:0;z-index:0}
+.wall{position:absolute;inset:0;z-index:0;width:100%;height:100%}
 .hero h1{font-size:clamp(40px,6.4vw,76px);font-weight:700;max-width:16ch}
 .hero .lead{color:#b8c3e6;font-size:clamp(17px,1.6vw,20px)}
 .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px;align-items:center}
@@ -61,8 +61,24 @@ nav .in{display:flex;align-items:center;gap:20px;height:60px;padding-inline:max(
 .os span{font-size:14px;padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#cdd6f3}
 
 
+/* Screenshots */
+.shot{margin-top:clamp(40px,6vw,72px)}
+.shot img,.pic img{display:block;width:100%;height:auto;border-radius:12px}
+.shot img{border:1px solid rgba(255,255,255,.16);box-shadow:0 30px 90px rgba(0,0,0,.55),0 0 80px rgba(63,140,255,.25)}
+.pic img{border:1px solid var(--line);box-shadow:0 18px 50px rgba(10,16,38,.22)}
+figcaption{font-size:13.5px;margin-top:12px;color:var(--ink2)}
+.shot figcaption{color:#8c98c0}
+figure{margin:0}
+.view{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(32px,5vw,80px);align-items:center;margin-top:clamp(56px,7vw,96px)}
+.view .pic{max-width:420px;justify-self:center;width:100%}
+.view ul{margin:20px 0 0;padding-left:22px;color:var(--ink2)}
+.view li{margin:8px 0}.view li b{color:var(--ink)}
+.view li::marker{color:var(--acc)}
+.prov{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,5vw,80px);align-items:center}
+@media(max-width:860px){.view,.prov{grid-template-columns:minmax(0,1fr)}}
+
 /* Pfeiler */
-.pillars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:clamp(28px,4vw,56px);margin-top:48px}
+.pillars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:clamp(28px,4vw,56px);margin-top:48px}
 .pillars svg{width:40px;height:40px;margin-bottom:16px}
 .pillars p{color:var(--ink2);margin-top:8px}
 
@@ -212,7 +228,7 @@ footer .sp{margin-left:auto}
   </svg>
   <div class="in">
     <h1>E-Mail mit klarem Glas und einem Kern aus Rust.</h1>
-    <p class="lead">Glasmail ist ein quelloffener E-Mail-Client für Windows, macOS und Linux. Konten, Ordner, Nachrichtenliste und Lesebereich sind so angeordnet wie in einem gewohnten Desktop-Mailprogramm. Unter Windows scheint der Desktop durch das Fenster.</p>
+    <p class="lead">Glasmail ist ein quelloffener E-Mail-Client für Windows, macOS und Linux. Neben IMAP bindet Glasmail auch lokale Exchange-Server an, mit Kalender und Kontakten. Unter Windows scheint der Desktop durch das Fenster.</p>
     <div class="cta">
       <a class="btn pri" href="https://github.com/OpenSourceVibeCoded/glasmail/releases">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
@@ -225,6 +241,10 @@ footer .sp{margin-left:auto}
     </div>
     <p class="meta"><span id="ver">Version 0.2.0</span> · frühe Version · GPL-3.0 · kostenlos</p>
     <div class="os"><span>Windows 10 und 11</span><span>macOS 11+ (Universal)</span><span>Linux: deb, rpm, AppImage</span></div>
+    <figure class="shot">
+      <img src="img/hauptfenster.png" width="1278" height="820" alt="Glasmail unter Windows im dunklen Modus: links die Bereichsleiste und die Ordner zweier Konten, in der Mitte der Posteingang nach Heute, Gestern und Diese Woche gruppiert, rechts eine geöffnete Mail mit PDF-Anhang und Tabelle.">
+      <figcaption>Glasmail 0.2.0 unter Windows, mit Beispieldaten</figcaption>
+    </figure>
 
   </div>
 </header>
@@ -234,6 +254,25 @@ footer .sp{margin-left:auto}
     <h2>Ein Mailprogramm, wie man es kennt</h2>
     <p class="lead">Glasmail ruft E-Mails per IMAP ab und versendet sie per SMTP; lokale Exchange-Server bindet es über EWS an, mit Kalender und Kontakten. Mehrere Konten laufen nebeneinander. Die Nachrichten liegen in einer lokalen SQLite-Datenbank, Passwörter im Schlüsselspeicher des Systems.</p>
     <div class="pillars" id="pillars"></div>
+    <div class="view">
+      <div>
+        <h2>Die Ansicht, die zu Ihnen passt</h2>
+        <p class="lead">Über den Knopf „Ansicht“ stellen Sie Glasmail so ein, wie Sie es von Outlook oder Evolution gewohnt sind.</p>
+        <ul>
+          <li><b>Vier Vorlagen:</b> Kompakt, Einzeln, Klassisch und Vorschau</li>
+          <li><b>Lesebereich</b> rechts, unten oder aus; ohne Lesebereich öffnet ein Doppelklick die Nachricht</li>
+          <li><b>Nachrichtenliste</b> mehrzeilig oder in Spalten, die sich ein- und ausblenden, verbreitern und per Klick sortieren lassen</li>
+          <li><b>Filter</b> für ungelesene, markierte und Nachrichten mit Anlage</li>
+          <li><b>Gruppen</b> wie „Heute“ und „Gestern“ sowie Unterhaltungen, beides ein- und ausklappbar</li>
+          <li><b>Feinschliff:</b> Dichte, Zeilen der Vorschau, Textgröße, Absenderbilder und Statusleiste</li>
+        </ul>
+        <p class="lead" style="font-size:15.5px">Sortierung und Filter merkt sich Glasmail pro Ordner, auf Wunsch für alle Ordner gleich.</p>
+      </div>
+      <figure class="pic">
+        <img src="img/ansicht.png" width="418" height="636" loading="lazy" alt="Einstellungsfeld „Ansicht ändern“ mit den Vorlagen Kompakt, Einzeln, Klassisch und Vorschau sowie Optionen für Lesebereich, Nachrichtenliste, Dichte, Textvorschau, Textgröße und sichtbare Spalten.">
+        <figcaption>Das Feld „Ansicht ändern“</figcaption>
+      </figure>
+    </div>
   </div>
 </section>
 
@@ -256,8 +295,17 @@ footer .sp{margin-left:auto}
 
 <section class="band" id="anbieter">
   <div class="in">
-    <h2>Gmail, GMX, iCloud, Exchange oder ein eigener Server</h2>
-    <p class="lead">Der Einrichtungsassistent erkennt den Anbieter an der Domain und prüft IMAP und SMTP samt Anmeldung, bevor das Konto gespeichert wird. Für andere Anbieter lassen sich die Server von Hand eintragen.</p>
+    <div class="prov">
+      <div>
+        <h2>Gmail, GMX, iCloud, Exchange oder ein eigener Server</h2>
+        <p class="lead">Der Einrichtungsassistent erkennt den Anbieter an der Domain und prüft die Verbindung samt Anmeldung, bevor das Konto gespeichert wird. Für andere Anbieter lassen sich die Server von Hand eintragen.</p>
+        <p class="lead">Exchange 2013, 2016, 2019 und die Subscription Edition bindet Glasmail über die Exchange-Webdienste an. Die Serveradresse findet Autodiscover, angemeldet wird per NTLMv2 oder Basic über HTTPS. Microsoft 365 und Outlook.com folgen.</p>
+      </div>
+      <figure class="pic">
+        <img src="img/konto-hinzufuegen.png" width="633" height="371" loading="lazy" alt="Dialog „Konto hinzufügen“ mit den Anbietern Gmail, GMX, iCloud Mail, Exchange (lokaler Server), Anderer Anbieter und dem ausgegrauten Eintrag Microsoft 365 / Outlook.com mit dem Hinweis Demnächst.">
+        <figcaption>Anbieterwahl beim Hinzufügen eines Kontos</figcaption>
+      </figure>
+    </div>
     <div class="tbl scroll">
       <table class="stack">
         <thead><tr><th>Anbieter</th><th>IMAP</th><th>SMTP</th><th>Anmeldung</th></tr></thead>
@@ -287,7 +335,7 @@ footer .sp{margin-left:auto}
     <div class="note">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18v.01"/></svg>
       <div id="test">
-        <p><b>Teststand:</b> Unter Windows wurde der E-Mail-Abruf mit einem Gmail-Konto erprobt. Bei GMX und iCloud reichen die Tests bisher nur bis zur Anmeldung: Verbindung, TLS bzw. STARTTLS und das Ablehnen ungültiger Zugangsdaten. Die Versionen für macOS und Linux baut GitHub Actions; von Hand getestet wurden sie auf diesen Systemen noch nicht.</p>
+        <p><b>Teststand:</b> Exchange wurde unter Windows mit einem lokalen Server erfolgreich getestet, die NTLM-Anmeldung zusätzlich gegen die Testwerte der Spezifikation. Unter Windows wurde der E-Mail-Abruf mit Gmail erprobt; GMX und iCloud sind bisher nur bis zur Anmeldung getestet. Die Versionen für macOS und Linux sind auf diesen Systemen noch nicht von Hand getestet.</p>
         <p>Probleme bitte als <a href="https://github.com/OpenSourceVibeCoded/glasmail/issues">Issue auf GitHub</a> melden.</p>
       </div>
     </div>
@@ -391,10 +439,12 @@ const I = {
 
 // Funktionen
 const pil=[
- [`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="6" width="36" height="28" rx="6" fill="#3f8cff" opacity=".18"/><rect x="2" y="6" width="11" height="28" rx="6" fill="#3f8cff"/><rect x="15" y="10" width="10" height="20" rx="2" fill="#5b62e6" opacity=".55"/><rect x="27" y="10" width="8" height="20" rx="2" fill="#5b62e6" opacity=".3"/></svg>`,"Drei Spalten wie gewohnt","Konten und Ordner links, Nachrichten in der Mitte, die gewählte Mail rechts. Ungelesen, Anhang und Beantwortet sind in der Liste markiert."],
- [`<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#3f8cff" opacity=".18"/><path d="M12 20a8 8 0 0 1 14-5.3M28 20a8 8 0 0 1-14 5.3" stroke="#3f8cff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M26 9v6h-6M14 31v-6h6" stroke="#5b62e6" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,"Sauberer Abgleich","Pro Ordner die neuesten 300 Nachrichten, ältere bei Bedarf. Flags, gelöschte Nachrichten und UIDVALIDITY werden abgeglichen, automatisch alle fünf Minuten oder mit F5."],
- [`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="8" width="32" height="24" rx="4" fill="#3f8cff" opacity=".18"/><path d="M8 13l12 8 12-8" stroke="#3f8cff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31" cy="29" r="7" fill="#5b62e6"/><path d="M28 29h6M31 26v6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>`,"Schreiben, antworten, weiterleiten","Antworten, Allen antworten und Weiterleiten mit den Originalanhängen. Entwürfe werden automatisch lokal gespeichert, gesendete Mails landen per IMAP im Ordner „Gesendet“."],
- [`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="5" width="34" height="30" rx="6" fill="#5b62e6" opacity=".2"/><rect x="7" y="9" width="26" height="22" rx="4" fill="#3f8cff" opacity=".45"/><path d="M7 15h26" stroke="#fff" stroke-width="2" opacity=".8"/><circle cx="30" cy="12" r="1.6" fill="#fff"/></svg>`,"Glas-Optik","Unter Windows 11 Acrylic oder Mica, die Windows-Akzentfarbe, ein rahmenloses Fenster mit eigener Titelleiste und ein heller und ein dunkler Modus. Unter macOS und Linux sind die Flächen deckend."]
+ [`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="8" y="4" width="24" height="32" rx="3" fill="#3f8cff" opacity=".2"/><rect x="8" y="4" width="24" height="32" rx="3" fill="none" stroke="#3f8cff" stroke-width="2.5"/><path d="M14 11h4M22 11h4M14 18h4M22 18h4M14 25h4M22 25h4" stroke="#5b62e6" stroke-width="2.6" stroke-linecap="round"/><rect x="17" y="29" width="6" height="7" fill="#3f8cff"/></svg>`,"Exchange im Unternehmen","Lokale Exchange-Server von 2013 bis zur Subscription Edition, mit Ordnern, Abgleich und Versand. NTLMv2 funktioniert auch mit Extended Protection."],
+ [`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="7" width="32" height="29" rx="5" fill="#3f8cff" opacity=".18"/><rect x="4" y="7" width="32" height="9" rx="4" fill="#3f8cff"/><path d="M12 4v7M28 4v7" stroke="#5b62e6" stroke-width="3" stroke-linecap="round"/><rect x="10" y="21" width="6" height="5" rx="1" fill="#5b62e6"/><rect x="18" y="21" width="6" height="5" rx="1" fill="#5b62e6" opacity=".5"/><rect x="10" y="28" width="6" height="4" rx="1" fill="#5b62e6" opacity=".5"/></svg>`,"Kalender","Tag, Arbeitswoche, Woche und Monat. Termine mit Ort, Erinnerung und Teilnehmern anlegen, Besprechungsanfragen zusagen oder absagen. Vorerst für Exchange-Konten."],
+ [`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="6" y="4" width="28" height="32" rx="5" fill="#3f8cff" opacity=".18"/><circle cx="20" cy="16" r="6" fill="#3f8cff"/><path d="M10 31c1.5-5.5 5.5-8 10-8s8.5 2.5 10 8" fill="#5b62e6"/></svg>`,"Kontakte","Eigene Kontakte anlegen und bearbeiten, das Firmenadressbuch durchsuchen und direkt eine Mail schreiben. Die Bereichsleiste wechselt mit Strg+1, 2 und 3."],
+ [`<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#3f8cff" opacity=".18"/><path d="M12 20a8 8 0 0 1 14-5.3M28 20a8 8 0 0 1-14 5.3" stroke="#3f8cff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M26 9v6h-6M14 31v-6h6" stroke="#5b62e6" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,"Sauberer Abgleich","Pro Ordner die neuesten 300 Nachrichten, ältere bei Bedarf. Flags und gelöschte Nachrichten werden abgeglichen, automatisch alle fünf Minuten oder mit F5."],
+ [`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="8" width="32" height="24" rx="4" fill="#3f8cff" opacity=".18"/><path d="M8 13l12 8 12-8" stroke="#3f8cff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31" cy="29" r="7" fill="#5b62e6"/><path d="M28 29h6M31 26v6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>`,"Schreiben, antworten, weiterleiten","Antworten, Allen antworten und Weiterleiten mit den Originalanhängen. Entwürfe werden automatisch lokal gespeichert."],
+ [`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="5" width="34" height="30" rx="6" fill="#5b62e6" opacity=".2"/><rect x="7" y="9" width="26" height="22" rx="4" fill="#3f8cff" opacity=".45"/><path d="M7 15h26" stroke="#fff" stroke-width="2" opacity=".8"/><circle cx="30" cy="12" r="1.6" fill="#fff"/></svg>`,"Glas-Optik","Unter Windows 11 Acrylic oder Mica, die Windows-Akzentfarbe, ein rahmenloses Fenster und ein heller und ein dunkler Modus. Unter macOS und Linux sind die Flächen deckend."]
 ];
 $("pillars").innerHTML = pil.map(p=>`<div>${p[0]}<h3>${p[1]}</h3><p>${p[2]}</p></div>`).join('');
 
@@ -523,14 +573,16 @@ const NEW=/^(neu|was ist neu|neuerungen|änderungen|funktionen)/i;
 fetch('https://api.github.com/repos/OpenSourceVibeCoded/glasmail/releases?per_page=20',{headers:{Accept:'application/vnd.github+json'}})
   .then(r => r.ok ? r.json() : Promise.reject(r.status))
   .then(all => {
-    const list=(Array.isArray(all)?all:[]).filter(r => r && !r.draft && !r.prerelease && r.tag_name);
+    const pool=(Array.isArray(all)?all:[]).filter(r => r && !r.draft && r.tag_name);
+    const stable=pool.filter(r => !r.prerelease);
+    const list=stable.length ? stable : pool;
     if (!list.length) throw 0;
     const ver = r => String(r.tag_name).replace(/^v/,'');
     const day = r => r.published_at ? fmtDate(r.published_at) : '';
     const latest=list[0], v=ver(latest);
 
     $("ver").textContent = 'Version '+v;
-    $("rel").textContent = 'Aktuell: Version '+v+(day(latest)?' vom '+day(latest):'');
+    $("rel").textContent = 'Aktuell: Version '+v+(day(latest)?' vom '+day(latest):'')+(latest.prerelease?' (Vorabversion)':'');
     const assets = Array.isArray(latest.assets) ? latest.assets : [];
     files.forEach((f,i) => {
       const a = assets.find(x => toRe(f[1]).test(x.name));
