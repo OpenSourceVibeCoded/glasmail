@@ -1,5 +1,7 @@
 # Glasmail
 
+This Project is in an Alpha State and will be completlty rewritten when V1.0 releases
+
 E-Mail-Client für Windows 10 und 11, macOS und Linux. Der Mail-, Konten- und Speicherkern ist in Rust geschrieben, die Desktop-Shell ist Tauri 2 und die Oberfläche React + TypeScript. Bedienung und Anordnung orientieren sich an einem modernen Desktop-Mailprogramm: Konten- und Ordnerleiste, Nachrichtenliste und Lesebereich. Die Optik folgt einem zurückhaltenden „Liquid Glass“-Stil.
 
 > **Stand: erste Version (0.1.0).** Ein vollständiger Ablauf mit echtem Postfach (Abruf, Lesen, Senden) wurde bei keinem Anbieter getestet, weil keine Zugangsdaten vorlagen.
